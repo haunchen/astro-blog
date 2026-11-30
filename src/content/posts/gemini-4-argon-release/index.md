@@ -1,8 +1,10 @@
 ---
 title: "Gemini 4 Argon 發布：分數很驚豔，但它不是每一項都贏"
 date: 2026-10-01
-updated: 2026-11-19
+updated: 2026-11-30
 changelog:
+  - date: 2026-11-30
+    note: "價格改以 12 月起的現行價為主，補 Argon 退出 Antigravity、Pro 可用 Carbon"
   - date: 2026-11-19
     note: "新增一節對照 11 月推出的 Carbon、Hydrogen、Neon，補思考等級說明"
   - date: 2026-11-14
@@ -41,24 +43,24 @@ draft: false
 | 定位 | 新一代 frontier model，主打長流程的軟體工程、企業知識工作（法律、金融）、資安防禦 |
 | 輸出上限 | 1M token（前一代是 64K） |
 | 輸入 context | 公告沒有寫 |
-| 價格 | 介紹價到 2026 年 11 月 30 日，12 月 1 日起翻倍，各層級見下表 |
-| 快取輸入 | 輸入價打 5% 計，介紹期約 $0.10／百萬 token |
+| 價格 | 2026 年 12 月 1 日起 Standard 為 $4／$20，介紹價只到 11 月 30 日，各層級見下表 |
+| 快取輸入 | 輸入價的 5%，12 月 1 日起 $0.20／百萬 token（介紹期 $0.10）；只有隱式快取，不支援顯式快取 |
 | 首波開放對象 | 只有 Fairwind 計畫裡的資安防禦單位 |
 | 之後開放順序 | 先給付費 API 客戶與 Google AI Ultra 訂閱者，再擴大到開發者、企業、一般使用者 |
 
 Gemini API 的價格分三個層級，單位是美元／百萬 token，寫法是輸入／輸出（[官方價格頁](https://ai.google.dev/gemini-api/docs/pricing)）：
 
-| 層級 | 11 月 30 日前（介紹價） | 12 月 1 日起 |
-|------|----------------------|-------------|
-| Standard | $2.00／$10.00 | $4.00／$20.00 |
-| Batch、Flex | $1.00／$5.00 | $2.00／$10.00 |
-| Priority | $3.60／$18.00 | $7.20／$36.00 |
+| 層級 | 12 月 1 日起 | 介紹價（到 11 月 30 日） |
+|------|-------------|----------------------|
+| Standard | $4.00／$20.00 | $2.00／$10.00 |
+| Batch、Flex | $2.00／$10.00 | $1.00／$5.00 |
+| Priority | $7.20／$36.00 | $3.60／$18.00 |
 
 最值得注意的數字是輸出上限：從 64K 一口氣拉到 1M，十幾倍。以前叫模型改一整個專案，常常寫到一半就被截斷，得拆成好幾輪。輸出能到 1M，代表一次吐出整批檔案的修改變得可行。
 
 Google 自己舉的例子也是往這個方向：內部團隊用 Argon 做大型 codebase 遷移，規模從數萬行到 80 萬行以上。
 
-介紹期在發布公告裡沒寫，10 月 13 日開放付費 API 時才講清楚：到 11 月 30 日為止，12 月 1 日起輸入輸出都翻倍。如果你打算拿它跑量，成本要用翻倍後的價格估。
+介紹期在發布公告裡沒寫，10 月 13 日開放付費 API 時才講清楚：只到 11 月 30 日。12 月 1 日起輸入、輸出、快取全部翻倍，之前用 $2／$10 估的成本要重算。
 
 ## 它贏在哪：會讀、會規劃
 
@@ -150,15 +152,17 @@ Fairwind 這一輪只跑了兩週。
 | AI Studio | 不行 | 可以 | 依 Ars Technica 的整理 |
 | Gemini API | — | — | 付費層級就能用，跟訂閱方案無關；免費層不行 |
 
-這張表是 10 月 13 日開放當時的狀態。11 月 18 日 Neon 上線後，Gemini App 的模型選單改成 Hydrogen、Neon、Carbon（據 [9to5Google](https://9to5google.com/2026/11/18/gemini-4-neon-announcement/)），後續變化見〈11 月多了 Carbon、Hydrogen、Neon，Argon 還要用嗎？〉。
+這張表是 10 月 13 日開放當時的狀態。11 月 18 日 Neon 上線後，Gemini App 的模型選單改成 Hydrogen、Neon、Carbon（據 [9to5Google](https://9to5google.com/2026/11/18/gemini-4-neon-announcement/)）；Antigravity 桌面版與 CLI 那兩列也不再成立，官方排定 11 月 30 日把 Argon 移出 Antigravity（據 [Antigravity 模型說明](https://antigravity.google/docs/models)）。後續變化見〈11 月多了 Carbon、Hydrogen、Neon，Argon 還要用嗎？〉。
 
 Google AI Plus 和免費用戶目前都還用不到，Google 也沒說之後會不會開。Pro 進 Antigravity 這件事 Google 沒有另外公告，我是在 agy 更新到 1.4.0 後發現模型清單多了 Argon。另外推送是分批的，Android Police 的作者是 Pro 訂閱者，寫稿當下 App 裡也還沒出現。
 
-第三方工具已經先接上了：Cursor 宣布可以選 Argon，價格照 API 的 $2／$10 計，它自家的 CursorBench 在預設 effort 下是 52.8%。
+第三方工具已經先接上了：Cursor 宣布可以選 Argon，價格照 API 計（開放當時是介紹價 $2／$10），它自家的 CursorBench 在預設 effort 下是 52.8%。
 
-> 對一般開發者來說，這段的實際意義是：**想在 coding agent 裡用 Argon，現在有四條路。** 付費 API 自己接（或透過 Cursor 這類工具）、訂 Ultra 用 Antigravity、公司有符合資格的 Gemini Enterprise，或是用 Pro 帳號透過 Antigravity CLI（agy）叫。
+> 對一般開發者來說，這段的實際意義是：**想在 coding agent 裡用 Argon，11 月 30 日之後只剩付費 API 這條路。** 自己接 API，或透過 Cursor 這類接 API 的工具。官方排定 11 月 30 日把 Argon 移出 Antigravity 桌面版與 agy，不論 Pro、Ultra 都一樣。
 
 ## 實測：Pro 在 agy 叫得到之後
+
+> 官方排定 2026 年 11 月 30 日把 Argon 移出 Antigravity，這節是它還在 agy 裡時的實測。模型本身的表現仍可參考，但之後要在 agy 重現就叫不到了。
 
 10 月 16 日，我的 Pro 帳號在 agy 1.4.0 已經可以選 `gemini-4-argon-low`／`medium`／`high`。原本想等開放再試的兩件事，一是長文件整理，二是一次規劃並產出跨檔案重構，這次都跑了，另外多測一項 code review。
 
@@ -173,7 +177,7 @@ Google AI Plus 和免費用戶目前都還用不到，Google 也沒說之後會�
 
 17 萬那組打平，陷阱題兩邊都沒上當。寫法不太一樣：Argon 的綜整資訊密度比較高，Opus 的重點排序比較貼近實際要解的問題。
 
-50 萬那組 Argon 輸了，但主因不在模型：agy 在大約 24 萬 token 會自動壓縮前面的內容，細節就是在那裡掉的。所以 GraphWalks 那個 256K–1M 的優勢，透過 agy 驗證不了，要測得直接打 API。成本倒是很漂亮，同一題換算成 API 價，Argon 約 1 美元，Opus 是 3.64 美元。
+50 萬那組 Argon 輸了，但主因不在模型：agy 在大約 24 萬 token 會自動壓縮前面的內容，細節就是在那裡掉的。所以 GraphWalks 那個 256K–1M 的優勢，透過 agy 驗證不了，要測得直接打 API。成本倒是很漂亮，同一題換算成 API 價，Argon 約 1 美元（以介紹價計，12 月起約 2 美元），Opus 是 3.64 美元。
 
 ### Code review：比 Flash 安靜
 
@@ -217,9 +221,9 @@ Argon 開放之後一個多月，Google 又推了三個 Gemini 4 模型。官方
 
 | 模型 | 開放 | API 價（輸入／輸出，美元／百萬 token） | 思考等級（預設） | Pro 在 agy 能不能用 |
 |------|------|------|------|------|
-| Argon | 10 月 13 日 | $2／$10，12 月 1 日起 $4／$20 | low／medium／high（medium） | 可以 |
-| Carbon | 10 月 28 日先給資安防禦單位，11 月 10 日開放 | $2／$10，12 月 1 日起 $4／$20 | low／medium／high（medium） | 不行，Ultra 才有 |
-| Hydrogen | 11 月 12 日 | $1.50／$7.50，1M context 同價；API 有免費層 | low／medium／high／xhigh（high） | 可以（非試用的付費 Pro） |
+| Argon | 10 月 13 日 | $4／$20（介紹價 $2／$10 到 11 月 30 日） | low／medium／high（medium） | 11 月 30 日起移出 Antigravity |
+| Carbon | 10 月 28 日先給資安防禦單位，11 月 10 日開放 | $4／$20（介紹價 $2／$10 到 11 月 30 日） | low／medium／high（medium） | 可以（付費 Pro） |
+| Hydrogen | 11 月 12 日 | $1.50／$7.50，1M context 同價；API 有免費層 | low／medium／high／xhigh（high） | 可以，所有方案都有，也是 Free、Plus 的預設模型 |
 | Neon | 11 月 18 日 | $3／$15 | low／medium／high／xhigh（high） | 可以，而且是新對話的預設模型 |
 
 價格依 [Google AI Studio 價格頁](https://aistudio.google.com/docs/pricing)，agy 的可用範圍依 [Antigravity 模型說明](https://antigravity.google/docs/models)。
@@ -228,18 +232,18 @@ Argon 開放之後一個多月，Google 又推了三個 Gemini 4 模型。官方
 
 - 思考等級：Argon 與 Carbon 只有三級，預設 medium。設成 `MINIMAL`，或沿用舊的 `thinking_budget` 參數，請求會直接回 400（見 [Firebase AI Logic 文件](https://firebase.google.com/docs/ai-logic/thinking)）。前面 code review 那張表，Argon medium 抓得比 high 多，所以不要預設「等級越高越好」。
 - 分數要對等級：Artificial Analysis 的 Intelligence Index，Hydrogen 預設 high 是 51、Argon high 是 50，看起來 Hydrogen 贏，但 Argon 在自己的預設 medium 只有 48，Hydrogen 開 xhigh 是 54。Neon 開 xhigh 是 61。
-- 價格要分兩段看：11 月 30 日前，Neon 每 token 比 Argon 貴 50%；12 月 1 日 Argon 漲價後，反過來是 Neon 便宜 25%。但 Neon 預設 high、Argon 預設 medium，每個任務吃的 token 不一樣，單價便宜不等於整個任務便宜。官方說的「每個任務成本低 32%」是 Neon 和 Carbon 比，不是和 Argon 比。
-- agy 的 Orchestrator：由規劃模型拆工作、Hydrogen 實作。Pro 能用的是 Orchestrator (Argon) 和 Orchestrator (Neon)，Orchestrator (Carbon) 只開放給 Ultra。
+- 價格：12 月 1 日起 Argon 是 $4／$20，Neon 的 $3／$15 每 token 便宜 25%（介紹期是反過來，Neon 貴 50%）。但 Neon 預設 high、Argon 預設 medium，每個任務吃的 token 不一樣，單價便宜不等於整個任務便宜。官方說的「每個任務成本低 32%」是 Neon 和 Carbon 比，不是和 Argon 比。
+- agy 的 Orchestrator：由規劃模型拆工作、執行模型實作。Pro 和 Ultra 可以自己挑，桌面版在 Settings > Models > Orchestrator Settings，CLI 在 `/model` 選單的 Orchestrator 那一列。規劃模型有 Neon（預設）、Carbon、Claude Opus 5.5，執行模型有 Hydrogen（預設）、Claude Sonnet 5.5。文件上規劃模型也列了 Argon，但它排定 11 月 30 日移出 Antigravity。
 
-我的判斷：只有 Pro 的話，Carbon 本來就用不到。日常的快速任務可以先試 Hydrogen，便宜而且 API 有免費層。Argon 和 Neon 之間，我還沒有用同一組題目對照過，前面三項實測只代表 Argon。
+我的判斷：Argon 移出之後，Pro 在 agy 的選擇是 Neon、Carbon、Hydrogen。最難、最長的任務可以試 Carbon，但它比 Argon 更吃 token；日常的快速任務可以先試 Hydrogen，便宜而且 API 有免費層。Argon 和 Neon 之間，我還沒有用同一組題目對照過，前面三項實測只代表 Argon。
 
 ## 你現在可以做什麼
 
-- 有付費 Gemini API 帳號的話，現在就能接，介紹價到 11 月 30 日
-- 預估長期成本時用 12 月起的 $4／$20 來算，不要用 $2／$10
-- 不急著拿結果的工作改走 Batch 或 Flex，12 月漲價後的單價是 $2／$10，等於現在 Standard 的介紹價
+- Antigravity 移除 Argon 之後，要用它只剩付費 Gemini API（或接 API 的工具），12 月 1 日起 Standard 是 $4／$20
+- 之前用介紹價 $2／$10 算的成本試算，要重算一次
+- 不急著拿結果的工作改走 Batch 或 Flex，單價是 $2／$10，等於 Standard 原本的介紹價
 - 走 Vertex AI 的話，2026 年 11 月 13 日起輸出超過 32K token 的請求，就算因為用戶端或伺服器逾時而失敗，可取回的 token 照樣計費（[Vertex 價格頁](https://cloud.google.com/gemini-enterprise-agent-platform/generative-ai/pricing)）。Argon 一次能吐到 1M token，長輸出最好用串流接，或拆成幾個小任務，不要讓一個請求跑到逾時
-- 只有 Pro 的話，agy 叫得到 Argon、Neon、Hydrogen，新對話預設是 Neon，要用 Argon 得手動切。長文件整理在 24 萬 token 內品質跟 Opus 差不多，超過就會被 agy 壓縮掉細節
+- 只有 Pro 的話，Argon 排定 11 月 30 日移出 agy，之後可用的是 Neon（新對話預設）、Carbon、Hydrogen。不管換哪個模型，agy 在約 24 萬 token 會壓縮前文，長文件超過這個量就會掉細節
 - 不需要深推理的工作，可以先試 Hydrogen：$1.50／$7.50，API 還有免費層
 - 規格寫得清楚的重構、遷移，可以交給它一次規劃產出；要它挑 bug 的 code review，先別換
 - 如果你主要是用 coding agent 在終端機裡工作，不用急著換，Terminal-bench 的差距擺在那裡
