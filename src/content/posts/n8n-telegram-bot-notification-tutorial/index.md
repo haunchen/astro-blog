@@ -413,7 +413,7 @@ Telegram Bot API 有速率限制（見 [Bot FAQ](https://core.telegram.org/bots/
 有三點要先知道（見 n8n 的 [Telegram Trigger 常見問題](https://docs.n8n.io/integrations/builtin/trigger-nodes/n8n-nodes-base.telegramtrigger/common-issues)）：
 
 - 一個 Bot 只能登記一個 Webhook。測試網址和正式網址會互相蓋掉，所以測試時要先把正式的工作流程停掉，或乾脆另外建一個測試用的 Bot
-- Telegram 只接受 HTTPS 的網址，埠號限 443、80、88、8443。自架的 n8n 放在反向代理後面時，要把環境變數 `N8N_WEBHOOK_URL`（舊名 `WEBHOOK_URL`）設成對外的 HTTPS 網址，否則會看到「An HTTPS URL must be provided for webhook」
+- Telegram 只接受 HTTPS 的網址，埠號限 443、80、88、8443（見 [setWebhook 文件](https://core.telegram.org/bots/api#setwebhook)）。自架的 n8n 放在反向代理後面時，要把環境變數 `N8N_WEBHOOK_URL` 設成對外的 HTTPS 網址（n8n 2.35.0 之前的版本叫 `WEBHOOK_URL`），否則會看到「An HTTPS URL must be provided for webhook」
 - 節點的 Restrict to User IDs／Restrict to Chat IDs 可以限定只有特定使用者或聊天室能觸發，通知用的 Bot 建議填上自己的 ID
 
 ### 發送訊息時出現「Bad Request: chat not found」錯誤怎麼辦？
