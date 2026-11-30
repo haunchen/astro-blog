@@ -1,6 +1,10 @@
 ---
 title: "24GB Mac mini 從 SSD 串流跑 Qwen Image 2.1：實測對照 RTX 3060 與 3050"
 date: 2026-11-26
+updated: 2026-11-30
+changelog:
+  - date: 2026-11-30
+    note: "補 0.1.0a10 與 H3 零複製載入、Qwen runtime 需求改為 macOS 26.2"
 description: "用 h3-image-mlx 在 24GB Mac mini 上跑 Qwen Image 2.1 Turbo，權重從 SSD 逐區塊讀，記憶體峰值不到 2GB，一張 1024×1280 約 3 分鐘。附 RTX 3060、3050 對照、硬碟速度實測、會不會傷 SSD，以及 MiniMax H3 的強弱。"
 category: "tools"
 tags: ["AI", "on-device-ai"]
@@ -64,7 +68,7 @@ h3-image-mlx fetch --source huggingface --models ./models-qwen --model qwen-imag
 h3-image-mlx verify --models ./models-qwen --model qwen-image-2.1-turbo
 ```
 
-兩個套件都還在 alpha。上面釘的是我測的版本，PyPI 上 h3-image-mlx 已經出到 0.1.0a9。
+兩個套件都還在 alpha。上面釘的是我測的版本，PyPI 上 h3-image-mlx 已經出到 0.1.0a10（11 月 19 日）。a9、a10 改的都是 H3，Qwen runtime 仍是 0.1.0a1。
 
 `fetch` 預設從 ModelScope 下載，在台灣我改用 `--source huggingface`，共 17.7GB。`verify` 會比對檔案雜湊，下載中斷過的話建議跑一次。
 
@@ -85,7 +89,7 @@ h3-image-mlx generate --models ./models-qwen --model qwen-image-2.1-turbo \
 
 Qwen 的去噪跑在一個原生 worker（`qwen-stream-probe`，84MB）裡，它包在另一個套件 `h3-image-mlx-qwen-runtime`。只裝 `h3-image-mlx` 的話，`generate` 0.65 秒就結束，看起來像是秒出，其實什麼都沒做。
 
-這個 runtime 目前只有 macOS 26 arm64 的版本，系統還沒升到 26 的 Mac 跑不了 Qwen 這條線。
+官方寫的需求是 Apple Silicon、macOS 26.2 以上。PyPI 上的 wheel 標的是 macOS 26，所以 26.0、26.1 也裝得起來，要到啟動時才會被擋下。
 
 ### 坑二：參考圖要寫成 `<image1>`
 
@@ -136,13 +140,13 @@ Mac 一張 180 秒，其中去噪就占掉 150 秒以上：
 | 純文字生圖 | 178～184 秒 | 1.84GB | 15.0～16.8GB |
 | 掛 LoRA＋參考圖 | 252～255 秒 | 5.7GB | 68.6GB |
 
-時間多四成，讀取量變成四倍多，看起來系統快取接不住了，每一步都回頭讀硬碟。LoRA 和參考圖這兩個因素我沒有拆開測，不確定主要是哪一個造成的。如果你打算掛 LoRA 跑，請用下面那組數字估時間。
+時間多四成，讀取量變成四倍多。官方 [QWEN.md](https://github.com/Anionex/h3-image-mlx/blob/main/docs/QWEN.md) 有一句可以參考：參考圖編輯、LoRA、透明背景和非預設取樣，走的是另一個引擎入口（complete-request），行程記憶體的表現和純文字生圖不同。官方沒提讀取量，我的推測是系統快取接不住了，每一步都回頭讀硬碟。LoRA 和參考圖這兩個因素我沒有拆開測，不確定主要是哪一個造成的。如果你打算掛 LoRA 跑，請用下面那組數字估時間。
 
 ### 想再快一點
 
 - `--profile turbo4` 或 `turbo3` 可以把 8 步縮成 4 步或 3 步。我用 turbo4 跑過一張 1280×1600（掛 LoRA＋參考圖），227 秒、峰值 6.25GB，尺寸不同，不能跟上表直接比
 - `--memory-mode micro-fast` 在內建 SSD 上比 `micro` 快約 9%
-- 官方 README 的更新紀錄寫著 0.1.0a9 讓 M4 Pro 跑 H3 的時間少了 59%（250 秒降到 101 秒），但那是給 macOS 26.4 以前的版本、而且是 H3。我測的是 a8、macOS 26.6，Qwen 這條線會不會跟著變快，要等我升版重測
+- 官方 README 的更新紀錄寫著 0.1.0a9 讓 M4 Pro 跑 H3 的時間少了 59%（250 秒降到 101 秒），但那是給 macOS 26.4 以前的版本、而且是 H3。我測的是 a8、macOS 26.6。a9、a10 的改動都沒碰到 Qwen，這條線應該不會跟著變快，要等我升版重測才能確定
 
 ## 畫質：完整版、Turbo、Mac 對照
 
@@ -194,7 +198,7 @@ iostat -d -w 1 disk4     # disk4 換成你的編號
 
 所以權重放外接碟完全可以，不用為了它擠內建空間。
 
-這組是掛 LoRA＋參考圖的情境，裝置讀取量跟套件回報的量差不多，代表系統快取幾乎沒幫上忙，每一步都是真的從硬碟讀。純文字生圖時快取接得住，硬碟速度的影響應該更小。這輪我沒先清系統快取再測，數字可能略偏樂觀。
+這組是掛 LoRA＋參考圖的情境，裝置讀取量跟套件回報的量差不多，代表系統快取幾乎沒幫上忙，每一步都是真的從硬碟讀。純文字生圖時快取接得住，硬碟速度的影響應該更小。這輪我沒先清系統快取再測，數字可能略偏樂觀。套件有 `--weight-cache uncached` 可以繞過系統快取做對照，但官方文件寫明它目前只支援 W8A8、`micro`／`micro-fast` 的純文字生圖，M4 預設走的是 portable 路徑，大概用不上，我沒有試。
 
 ## 每張讀 15 到 69GB，SSD 會不會被讀壞
 
@@ -222,6 +226,8 @@ h3-image-mlx 本來是為 MiniMax H3（33B、6 步蒸餾、最多 16 張參考�
 | 2048×2048 | 0 | 290～296 秒 |
 | 1280×1600 | 2 | 576 秒 |
 | 1280×1600 | 3 | 790～960 秒 |
+
+以上是 0.1.0a8 的數字。0.1.0a10 給 H3 加了零複製載入：先跑 `h3-image-mlx align --models ./models`，把 DiT 和文字編碼器改寫成頁對齊的副本，再設環境變數 `H3_ZERO_COPY=1`，權重改用唯讀映射，不算進行程記憶體，輸出完全相同。要注意 `align` 預設會刪掉原本的權重檔，想留著要加 `--keep-original`；它只處理 H3，Qwen 的權重不受影響。這個功能我還沒測。
 
 帶參考圖一張要 10 到 16 分鐘，比 Qwen Turbo 慢很多。它的強項和弱點都很明顯：
 
@@ -270,6 +276,8 @@ ComfyUI 把整個模型載進記憶體，官方 H3 測試峰值 31GB；h3-image-
 ## 參考資料與延伸閱讀
 
 - [Anionex/h3-image-mlx（GitHub）](https://github.com/Anionex/h3-image-mlx)
+- [QWEN.md（h3-image-mlx 官方文件）](https://github.com/Anionex/h3-image-mlx/blob/main/docs/QWEN.md)：Qwen runtime 的系統需求、引擎入口與 `--weight-cache`
+- [0.1.0a10 release notes](https://github.com/Anionex/h3-image-mlx/blob/main/releases/v0.1.0a10.md)：H3 零複製載入與 `align`
 - [ddalcu/Qwen-Image-2.1-Turbo-MLX-Serve-8bit（Hugging Face）](https://huggingface.co/ddalcu/Qwen-Image-2.1-Turbo-MLX-Serve-8bit)
 - [MiniMax-H3-Image（Hugging Face）](https://huggingface.co/MiniMaxAI/MiniMax-H3-Image)
 - [MiniMax-H3-Image Community License](https://huggingface.co/MiniMaxAI/MiniMax-H3-Image/blob/main/LICENSE)
