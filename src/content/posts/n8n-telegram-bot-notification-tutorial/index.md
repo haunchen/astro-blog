@@ -1,8 +1,10 @@
 ---
 title: "Telegram Bot 教學：從 BotFather 建立到互動指令，用 n8n 打造專屬通知機器人"
 date: 2026-01-04
-updated: 2026-11-19
+updated: 2026-11-30
 changelog:
+  - date: 2026-11-30
+    note: "觸發工作流程改用 Telegram Trigger，訊息限制改寫成無總量額度但有速率限制"
   - date: 2026-11-19
     note: "補 Bot API 的 Rich Message 與 n8n 內建的串流回覆操作"
   - date: 2026-11-14
@@ -18,7 +20,7 @@ draft: false
 
 n8n 工作流程跑完了，但你不會知道它成功還是失敗，除非自己去後台查看。這時候如果有個機器人能即時通知你執行結果，甚至每天定時推播待辦事項、讓你用指令觸發備份流程，工作效率會提升不少。
 
-Telegram Bot 就是實現這些自動化通知的最佳選擇。相較於 LINE Bot 需要申請開發者帳號、Discord Bot 要設定 OAuth，Telegram Bot 的設定簡單到不可思議：只要跟 BotFather 聊天就能建立，完全免費、沒有訊息數量限制，而且訊息送達速度快，非常適合用來接收工作流程的即時通知。
+Telegram Bot 就是實現這些自動化通知的最佳選擇。相較於 LINE Bot 需要申請開發者帳號、Discord Bot 要設定 OAuth，Telegram Bot 的設定簡單到不可思議：只要跟 BotFather 聊天就能建立，完全免費、沒有每月訊息總量的額度（只有每秒幾則的速率限制），而且訊息送達速度快，非常適合用來接收工作流程的即時通知。
 
 這篇教學將帶你從零開始設定 n8n x Telegram Bot 整合，讓你的自動化系統能夠「開口說話」，即時通知你重要資訊。
 
@@ -58,7 +60,7 @@ Telegram Bot 是 Telegram 提供的自動化帳號，可以接收訊息、發送
 | --- | --- | --- | --- |
 | 設定難度 | ⭐（超簡單） | ⭐⭐⭐（需要 LINE Developer 帳號） | ⭐⭐⭐⭐（需要 OAuth 設定） |
 | 費用 | 完全免費 | 免費方案有限制 | 完全免費 |
-| 訊息限制 | 無限制 | 有推播數量限制 | 無限制 |
+| 訊息限制 | 無總量額度，有速率限制 | 有推播數量限制 | 無總量額度，有速率限制 |
 | 適合場景 | 個人通知、小團隊 | 台灣用戶多的商業應用 | 社群管理、遊戲伺服器 |
 
 對於 n8n 自動化通知來說，Telegram Bot 是最推薦的選擇！
@@ -406,7 +408,13 @@ Telegram Bot API 有速率限制（見 [Bot FAQ](https://core.telegram.org/bots/
 
 ### 可以讓用戶透過 Telegram 觸發 n8n 工作流程嗎？
 
-可以，需要使用 Webhook 功能。在 n8n 建立 Webhook 節點作為觸發器，並在 Telegram Bot 設定對應的 Webhook URL，用戶發送訊息時就會觸發工作流程。
+可以，用 n8n 內建的 Telegram Trigger 節點當觸發器，不用自己建 Webhook 節點、也不用手動設定 Webhook URL。工作流程啟用時，節點會自己呼叫 Telegram 的 `setWebhook` 把網址登記上去（見[節點原始碼](https://github.com/n8n-io/n8n/blob/master/packages/nodes-base/nodes/Telegram/TelegramTrigger.node.ts)）。
+
+有三點要先知道（見 n8n 的 [Telegram Trigger 常見問題](https://docs.n8n.io/integrations/builtin/trigger-nodes/n8n-nodes-base.telegramtrigger/common-issues)）：
+
+- 一個 Bot 只能登記一個 Webhook。測試網址和正式網址會互相蓋掉，所以測試時要先把正式的工作流程停掉，或乾脆另外建一個測試用的 Bot
+- Telegram 只接受 HTTPS 的網址，埠號限 443、80、88、8443。自架的 n8n 放在反向代理後面時，要把環境變數 `N8N_WEBHOOK_URL`（舊名 `WEBHOOK_URL`）設成對外的 HTTPS 網址，否則會看到「An HTTPS URL must be provided for webhook」
+- 節點的 Restrict to User IDs／Restrict to Chat IDs 可以限定只有特定使用者或聊天室能觸發，通知用的 Bot 建議填上自己的 ID
 
 ### 發送訊息時出現「Bad Request: chat not found」錯誤怎麼辦？
 
