@@ -1,8 +1,10 @@
 ---
 title: "Claude Code 的 session 現在可以互相傳話了：我讓兩個視窗一起跑完一次重構"
 date: 2026-08-24
-updated: 2026-11-14
+updated: 2026-11-30
 changelog:
+  - date: 2026-11-30
+    note: "補扣住訊息在各介面的處理、Always deliver 與慢速迴圈，核對到 v2.1.332"
   - date: 2026-11-14
     note: "補 v2.1.323 放寬同機訊息上限對迴圈防線的影響、hold 扣住訊息的保留規則，並核對到 v2.1.325"
   - date: 2026-10-23
@@ -14,7 +16,7 @@ category: "tools"
 tags: ["claude-code"]
 cover: "./images/cover.webp"
 ---
-> 實測版本：v2.1.226（2026-08）｜最後核對：v2.1.325（2026-11-14）
+> 實測版本：v2.1.226（2026-08）｜最後核對：v2.1.332（2026-11-25 發布）
 
 今天早上我在重構自己的 Obsidian 筆記庫，頂層資料夾整批重新分區、重新編號。
 
@@ -197,6 +199,8 @@ Peer sessions (2):
 
 另一個跨機的小改動：對方那台離線時，v2.1.261 之前 `SendMessage` 會回報成「已送達」，現在改成明講「排隊中，等那台重新連上才送到」。看到這個字樣就知道對方還沒讀到。
 
+v2.1.328 又修了幾處雲端相關的問題：剛開的雲端或 Remote Control session、標題裡有 `@` 的 session，以前從開著 Remote Control 的 session 傳不到，現在修好了；列表裡找不到雲端 session 或另一台電腦時，Claude 會說明是因為 Remote Control 沒開；從跳過權限確認的 session 傳給雲端 session 時，會先警告訊息可能被扣住後丟掉。
+
 ---
 
 ## 同機不一定走本機：一個官方沒修的 bug
@@ -266,7 +270,7 @@ Peer sessions (4):
 
 搜了一輪官方 repo，找到 issue 84945，8 月 8 日開的。標題直接就是「Local peer-messaging inbox socket fails to bind for one of two identical sessions」。
 
-這支 issue 在 9 月 8 日被機器人以「太久沒有動靜」關掉，標記 not planned，不是修好了。從開到關，官方沒有任何人回覆過；截至 2026-11-14（v2.1.325）的 changelog 仍沒有修這個綁定問題的項目。這支 issue 在 11 月 8 日也被鎖定了，之後沒辦法再留言補充。所以別把「issue 關了」當成「bug 沒了」，下面的判準還是要自己做。
+這支 issue 在 9 月 8 日被機器人以「太久沒有動靜」關掉，標記 not planned，不是修好了。從開到關，官方沒有任何人回覆過；截至 v2.1.332（2026-11-25 發布）的 changelog 仍沒有修這個綁定問題的項目，v2.1.326 到 v2.1.332 之間也沒有任何跟 inbox socket 綁定有關的條目。這支 issue 在 11 月 8 日也被鎖定了，之後沒辦法再留言補充。所以別把「issue 關了」當成「bug 沒了」，下面的判準還是要自己做。
 
 回報者的情境是同一台 Mac、同一個 binary、同樣的 flag、同樣的 cwd、前後差 28 秒開的兩個 session，一個綁了一個沒綁。他列的失敗特徵跟我這邊四項全中。
 
@@ -364,7 +368,7 @@ e.g. {\"to\": \"bot-refactor [a1b2c3]\", ...}"}
 
 還有一條防呆是給無限迴圈準備的：同一個寄件者的重複訊息會被限流，短時間內一模一樣的重複訊息直接丟掉，等待讀取的訊息上限 50 則。所以兩個 session 互相回話回到天荒地老這種事，它自己會停。
 
-這道防線現在要打點折扣。官方文件目前仍寫迴圈會被限流而停下，但 [v2.1.323 的 changelog](https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md) 把同機 session 在你打字之前能傳給其他 session 的訊息數，從約 20 則放寬到 100,000 則，Desktop 的 Code 分頁也是 20 改成 100,000。人不在電腦前的時候，別只靠限流擋迴圈。要讓兩個 session 長時間無人看管地互傳，收信端設 `crossSessionInbound: hold`，或在派工訊息裡寫清楚做到哪裡就停。
+這道防線現在要打點折扣。官方文件自己也補了一句：回得夠慢、沒觸發限流的兩個 session，可以不經過你互傳上千則訊息，每則都算用量；要停就結束其中一個 session，或讓它不再收信。另外 [v2.1.323 的 changelog](https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md) 把同機 session 在你打字之前能傳給其他 session 的訊息數，從約 20 則放寬到 100,000 則，Desktop 的 Code 分頁也是 20 改成 100,000。人不在電腦前的時候，別只靠限流擋迴圈。要讓兩個 session 長時間無人看管地互傳，收信端設 `crossSessionInbound: hold`，或在派工訊息裡寫清楚做到哪裡就停。
 
 ---
 
@@ -387,13 +391,26 @@ Another Claude session sent a message:
 <cross-session-message from-name="vault-refactor" from-mode="bypass">
 ```
 
-`from-mode` 那個欄位就是寄件端在自報權限模式。預設規則大致是：收信端如果會跳權限確認，訊息就送達；收信端如果是跳過權限確認的 bypass 模式，那訊息會被扣住等你批准，除非寄件端也自報 bypass。
+`from-mode` 那個欄位就是寄件端在自報權限模式。官方把 session 分成兩類，跳過權限確認的 bypass 算一類，其他（含 auto、acceptEdits）算另一類（plan 模式在可以開 bypass 的終端機 session 裡算 bypass），兩邊同類就送達、不同類就扣住：
+
+- 收信端會跳權限確認：訊息送達，只有寄件端自報 bypass 時才扣住等你批准
+- 收信端是 bypass：訊息扣住等你批准，只有寄件端也自報 bypass 時才送達
 
 那天我兩邊都是 bypass，所以十幾則來回一次都沒被攔，我甚至沒意識到有這道關卡。要是當時只有我這邊開 bypass、對面是一般模式，那每一則進來我都得手動批准一次，整輪會難過很多。
 
-被扣住的時候會跳一個對話框給你看寄件者跟預覽。這個框有時效，預設五分鐘，超過沒理它就自動關掉、訊息丟掉。`dialogExpiry` 這個值我建議你先去看一眼，畢竟訊息被靜靜丟掉這種事，你不會當下發現。
+在終端機裡被扣住時，會跳一個對話框給你看寄件者跟預覽。Approve 送出這一則，Deny 或關掉對話框就丟掉。v2.1.332 另外加了一個「Always deliver」選項，但它的作用範圍（只對這個寄件者、這個 session，還是寫進設定）官方文件和 changelog 都沒寫，我還沒實測，先別假設它等於永久放行。
 
-五分鐘逾時只套在預設規則扣住的訊息上。你明確設成 `hold` 扣住的訊息不會過期，會一直等你處理；但扣住的訊息最多 100 則，超過就丟最舊的（[官方文件](https://code.claude.com/docs/en/cross-session-messaging)）。
+這個框有時效，預設五分鐘，超過沒理它就自動關掉、訊息丟掉。`dialogExpiry` 可以設 `"60s"`、`"5m"`、`"10m"` 或 `"never"`，`/config` 裡也有「Dialog expiry」可以改。這個值我建議你先去看一眼，畢竟訊息被靜靜丟掉這種事，你不會當下發現。
+
+不在終端機的情況各有不同：
+
+- VS Code 擴充和 Desktop app 跳不出這個對話框，訊息一樣留到期限，過了就丟。v2.1.328 起 VS Code 會跳一則通知，附上可以放行的設定檔連結
+- `claude -p` 也跳不出對話框，期限內有設定改變允許它就送達，過期就丟掉，並回報給寄件端說已過期；v2.1.328 起會在 stderr 說明訊息被扣住或丟掉，以及怎麼放行
+- 背景 session 沒有終端機接著時，對話框會一直開著不逾時；你接上之後，再放著一整個期限沒處理才會關掉丟訊息
+
+想要收信行為跟權限模式脫鉤，`/config` 裡的「Messages from your other sessions」可以直接設 `crossSessionInbound`。
+
+逾時只套在預設規則扣住的訊息上。你明確設成 `hold` 扣住的訊息不會過期，會一直等你處理；但扣住的訊息最多 100 則，超過就丟最舊的（[官方文件](https://code.claude.com/docs/en/cross-session-messaging)）。
 
 `isolatePeerMachines` 設 `true` 的話，任何要離開這台機器的訊息都要你明確批准，連 bypass 模式也擋。這條只要任何一層設定檔設了 true 就生效，專案層的設定檔可以打開它但不能關掉它。
 
