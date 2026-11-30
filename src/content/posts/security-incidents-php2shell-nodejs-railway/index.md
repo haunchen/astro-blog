@@ -1,8 +1,10 @@
 ---
 title: "一天三起資安事件：Node.js 安全更新、PHP php2shell、Railway 環境變數外洩，怎麼預防與應變"
 date: 2026-10-22
-updated: 2026-11-14
+updated: 2026-11-30
 changelog:
+  - date: 2026-11-30
+    note: "補 Railway 11 月完整報告與賠償、PHP 11 月 19 日的安全更新"
   - date: 2026-11-14
     note: "補 Node.js 11 月 11 日安全更新的修正版，n8n 映像截至 11/14 仍未跟上"
   - date: 2026-10-25
@@ -15,6 +17,8 @@ cover: "./images/cover.webp"
 ## 前言：10 月 21 日這一天
 
 > 11 月更新：Node.js 在 2026 年 11 月 11 日又發布了一次安全更新，修正版是 22.23.5、24.22.3、26.13.1（見[官方公告](https://nodejs.org/en/blog/vulnerability/november-2026-security-releases)）。下文的盤點與修補是 10 月那次的紀錄，版本號照當時寫；現在驗收請以最新公告的修正版為準。
+>
+> PHP 在 11 月 19 日也再發了一次安全更新（8.5.13、8.4.28、8.3.37、8.2.36），Railway 在 11 月 10 日發布完整事件報告，更正了初步報告的時間軸。兩件的補記分別在〈該怎麼更新〉和〈11 月 10 日的完整報告〉。
 
 2026 年 10 月 21 日，以下時間都換成台灣時間，同一天發生了三件事：
 
@@ -250,6 +254,14 @@ pm2 save
 
 另外一個要排進行事曆的：8.2 在 2026 年 12 月 31 日停止維護，這次的 8.2.35 是最後幾個安全更新之一。
 
+**11 月補記**：PHP 在 11 月 19 日又發了一次安全更新，修正版是 8.5.13、8.4.28、8.3.37、8.2.36，每個版本修 12 到 18 個 CVE（[官方公告](https://www.php.net/archive/2026.php)、[ChangeLog](https://www.php.net/ChangeLog-8.php)）。其中評為 critical 的有五個：
+
+- 三個遠端執行程式漏洞，分別出在 timezone 快取（[GHSA-gr4f-wgx5-jpfv](https://github.com/php/php-src/security/advisories/GHSA-gr4f-wgx5-jpfv)）、session 檔案（[GHSA-fm2m-fjf5-v3cp](https://github.com/php/php-src/security/advisories/GHSA-fm2m-fjf5-v3cp)）和 session serializer（[GHSA-658j-r8rw-q6mx](https://github.com/php/php-src/security/advisories/GHSA-658j-r8rw-q6mx)），8.2 到 8.5 都受影響
+- 一個只影響 8.5 的遠端執行程式漏洞（[GHSA-8mjj-2r7p-4hg2](https://github.com/php/php-src/security/advisories/GHSA-8mjj-2r7p-4hg2)）
+- PHP-FPM 的 request smuggling（[GHSA-qc49-hpvq-g2w6](https://github.com/php/php-src/security/advisories/GHSA-qc49-hpvq-g2w6)）：沒登入的攻擊者可以讓請求裡多出來的位元組變成另一個 FastCGI 請求，繞過前端的路由規則，用 worker 的權限執行 PHP
+
+官方說這幾個 critical 需要非預設設定或不常見的架構才會中，但影響範圍是「8.2.36 以前」這類寫法，10 月才升到 8.5.12 這批的人一樣要再升一次。同一天也發布了 8.6.0。
+
 ### Synology NAS 怎麼處理
 
 Synology 在 10 月 22 日發了 [Synology-SA-26:14](https://www.synology.com/en-us/security/advisory/Synology_SA_26_14)。NAS 上的 PHP 是從套件中心裝的，要在套件中心更新，修正版如下：
@@ -369,6 +381,18 @@ Huntress 給的偵測方向很實用：注意 PHP 的 worker 行程（`php-fpm`�
 
 10 月 24 日（台灣時間 21:57），Railway 在[狀態頁](https://status.railway.com/incident/8E4V5WLD)補了一段：OpenAI、Anthropic 這些 AI 服務商預防性撤銷了一批 key，有些人事件後新換的 key 也被撤掉。這是預防措施，不是又外洩了一次。被撤了就重建一把，更新 Railway 上對應的環境變數，再重新部署用到它的服務；key 還能用的人，不必再輪替一次。
 
+### 11 月 10 日的完整報告
+
+Railway 在 11 月 10 日發了[完整事件報告](https://blog.railway.com/p/incident-report-october-security-incident)，有幾處更正了初步報告的說法（時間都換成台灣時間）：
+
+- 入口查明了：攻擊者 10 月 20 日 15:28 利用建置基礎設施一個先前未知的漏洞，部分逃出檔案系統隔離，拿到建置憑證，再讀到 build 歷史和 monorepo 快照。10 月 21 日 11:26，又透過某個雲端環境裡設錯的 OIDC 綁定，取得第二個立足點
+- 時間軸要往前拉：攻擊者 10 月 18 日就開始註冊帳號試探，當時都被擋下。初步報告的起點 10 月 20 日 21:58，其實是值班工程師被呼叫的時間
+- 結束時間要往前修：攻擊者 10 月 21 日 17:24 被完全逐出，17:25 之後碰不到任何客戶資料。初步報告寫的 10 月 22 日 11:32，在完整報告裡是開始恢復建置的時間
+- 範圍：最多約 10 萬個 workspace 的環境變數可能被解密，報告強調這是上限，因為 log 只能辨識到環境，辨識不到個別變數。另外 1,852 名用戶的連結帳號 token（自帶的 AI agent key、GitHub OAuth token）全部重設；10 月 20 日 21:50 到 23:30 之間，353 個 build 的歷史被讀走，包含 sealed 變數
+- 損失：被偷的 key 估計被盜刷約 74 萬美元
+
+11 月 12 日 Railway 公告了[賠償方式](https://blog.railway.com/p/bulletin-compensation)：存在 Railway 上的 AI 服務商 key，在 10 月 20 日 21:50 到 10 月 21 日 17:25 之間外洩後產生的未授權用量，可以申請賠償。期限是 11 月 18 日，官方說之後送的也會盡量受理。
+
 ### 官方隔天補的那串文章，就是一份清冊
 
 10 月 22 日，Railway 部落格一口氣發了一整串「建議」文章，每篇講一種東西怎麼檢查或輪替：
@@ -455,7 +479,7 @@ PHP 這次從預告到發布不到 20 小時。如果你是看新聞才知道，
 
 ### php2shell 影響哪些 PHP 版本？
 
-所有處理網頁請求的 PHP 都受影響，修正版為 8.5.12、8.4.27、8.3.36、8.2.35，8.1 以下官方不再更新。
+所有處理網頁請求的 PHP 都受影響，修正版為 8.5.12、8.4.27、8.3.36、8.2.35，8.1 以下官方不再更新。11 月 19 日又有一批新的安全更新，現在要升到 8.5.13、8.4.28、8.3.37、8.2.36。
 
 ### 我用 PHP-FPM，需要更新嗎？
 
@@ -506,7 +530,8 @@ Node.js：
 
 PHP：
 
-- [PHP — 2026 News Archive](https://www.php.net/archive/2026.php#2026-10-20-1)：10 月 20 日預告與 10 月 21 日安全公告，緩解措施出自這裡
+- [PHP — 2026 News Archive](https://www.php.net/archive/2026.php#2026-10-20-1)：10 月 20 日預告與 10 月 21 日安全公告，緩解措施出自這裡；11 月 19 日的安全更新也在同一頁
+- [PHP 8 ChangeLog](https://www.php.net/ChangeLog-8.php)：11 月 19 日各版本修正的漏洞清單
 - [GHSA-w8hw-w9fx-j79w](https://github.com/php/php-src/security/advisories/GHSA-w8hw-w9fx-j79w)、[GHSA-6wmf-4rv5-p3rp](https://github.com/php/php-src/security/advisories/GHSA-6wmf-4rv5-p3rp)：兩個漏洞的完整技術細節
 - [Huntress — php2shell: Leaked Critical PHP Vulnerabilities](https://www.huntress.com/blog/php2shell-leaked-critical-php-vulnerabilities)：外洩時間軸與偵測方向
 - [Qualys — PHP2Shell: PHP Patches Two Critical RCE Vulnerabilities](https://blog.qualys.com/vulnerabilities-threat-research/2026/10/20/php-announces-critical-security-release-for-two-vulnerabilities)：Cloudflare 觀測到攻擊流量、FPM 受影響的說明
@@ -523,6 +548,8 @@ Railway：
 
 - [Railway — Security Disclosure: Wednesday October 21st](https://blog.railway.com/p/security-disclosure-wednesday-october-21st)
 - [Railway — Preliminary Report: October Security Incident](https://blog.railway.com/p/preliminary-report-october-security-incident)：10 月 22 日的初步報告
+- [Railway — Incident Report: October Security Incident](https://blog.railway.com/p/incident-report-october-security-incident)：11 月 10 日的完整報告
+- [Railway — Compensation Bulletin](https://blog.railway.com/p/bulletin-compensation)：11 月 12 日的賠償公告
 - [Railway 狀態頁](https://status.railway.com/incident/8E4V5WLD)：10 月 24 日 AI 服務商撤銷金鑰的說明
 - [Railway Blog](https://blog.railway.com/)：10 月 22 日起的檢查與輪替建議系列
 
