@@ -1,6 +1,10 @@
 ---
 title: "Skills over MCP 實作：讓 MCP server 自帶使用說明，subagent 也讀得到"
 date: 2026-11-27
+updated: 2026-11-30
+changelog:
+  - date: 2026-11-30
+    note: "補官方的模型、連線與介面條件，MCP skill 不生效的功能與載入批准規則"
 description: "Skills over MCP 讓 MCP server 連使用說明一起發布。這篇用我自己的 Python MCP server 實作一次：SDK 要裝哪個版本、server 端怎麼註冊、Claude Code 在什麼條件下才讀得到，以及 subagent 少一個 Skill 工具就整個拿不到的坑。"
 category: "tools"
 tags: ["claude-code", "mcp"]
@@ -50,17 +54,19 @@ skill 的格式跟你熟悉的 Agent Skills 一樣：一個資料夾，裡面一
 
 ### Claude Code 端
 
-- 版本 2.1.331 以上（我用 2.1.332）
-- Pro、Max、Ultra 方案預設開啟；Team 要管理員到後台開；Enterprise 官方說即將推出
-- 只在互動終端機生效。`claude -p`、cloud session、remote-control server mode、GitHub Actions、Agent SDK 都不支援
+- 版本 2.1.331 以上（我用 2.1.332）。官方文件寫 2.1.331，changelog 則是到 2.1.332 才列出這個功能
+- 模型要 Fable，或 Opus 4.8、Sonnet 5、Haiku 5.5 以後的版本
+- 要直連 Anthropic：走雲端供應商，或設了自訂 `ANTHROPIC_BASE_URL`、`apiKeyHelper`、`ANTHROPIC_AUTH_TOKEN` 的都不支援，HIPAA 與 ZDR 組織也不行。另外 feature flag 的抓取要開著，被 `DISABLE_TELEMETRY` 這類環境變數關掉的話，`/status` 的 Features 列會顯示出來
+- 帳號：Pro、Max、Ultra 方案預設開啟；Team、Enterprise 要組織管理員打開（connectors 在 Organization settings 開「Skills over MCP」，其他 server 由 managed settings 把 `disableDirectMcpSkills` 設成 `false`）；用 API key 或 Console 登入的還在逐步開放
+- 介面：終端機（含 JetBrains 裡的終端機）和 Desktop app 開的本機 session 可以用，VS Code 擴充正在逐步開放。`claude -p`、cloud session、remote-control server mode、GitHub Actions、Agent SDK 都不支援
 
-最後一條我一定要再講一次，因為它害我白忙一輪。我們一開始用 `claude -p` 跑自動化測試，server 明明連上了、也用新版協定，但 init 事件裡的 skills 和 slash commands 就是沒有它。當時翻 Claude Code 的程式碼，看到 feature flag，就推論「這個帳號還沒輪到」。
+最後一條的不支援清單我一定要再講一次，因為它害我白忙一輪。我們一開始用 `claude -p` 跑自動化測試，server 明明連上了、也用新版協定，但 init 事件裡的 skills 和 slash commands 就是沒有它。當時翻 Claude Code 的程式碼，看到 feature flag，就推論「這個帳號還沒輪到」。
 
 結果是我自己拿官方文章的截圖去對，Ultra 方案應該預設開啟才對，回頭查才找到官方 headless 文件裡白紙黑字寫著：
 
 > Skills from MCP servers aren't supported.
 
-所以驗證 server skill 一律開一個新的互動 session 來測，`-p` 測不到不代表功能沒開。
+所以驗證 server skill 一律開一個新的互動 session 來測，`-p` 測不到不代表功能沒開。以上條件整理自 [Claude Code MCP 文件](https://code.claude.com/docs/en/mcp)的「Use skills from MCP servers」一節。
 
 ### Python SDK 端
 
@@ -119,6 +125,8 @@ remembered as a legacy peer from an earlier connect (its server/discover probe w
 - 撤回訊息、語音、卡片這些非文字內容怎麼讀
 
 留在原處的是交班格式、怎麼判斷一則訊息是不是「要我做的事」這類流程規則。
+
+還有一點要先知道：一般 skill 的某些功能，放進 MCP server 就不會生效。官方列出 Claude Code 會忽略 MCP skill 的 `allowed-tools`、`disallowed-tools`、`hooks`、`model`、`effort`、`context`、`agent` 等 frontmatter 欄位；內文的 `!` 指令不會執行、`@` 參照不會附檔，`${CLAUDE_PROJECT_DIR}` 這類變數也不會替換（見 [skills 文件](https://code.claude.com/docs/en/skills)）。所以 MCP skill 適合放純文字的規則，不能拿來預先授權工具或執行指令。
 
 最後整理成一份 `SKILL.md`，大約 90 行：
 
@@ -220,6 +228,12 @@ MCP server "chatlog": Found 1 skill via skills/list
 [mcp-skills] Listed 1 skills from MCP server 'chatlog'
 ```
 
+### 改了 SKILL.md 要重新批准嗎？
+
+看權限模式。預設的 auto mode 由分類器決定要不要載入，不會跳提示給你。Manual 或 acceptEdits 模式會跳提示，選「Allow this version」之後，直到 server 改了 skill 的檔案都不會再問；換句話說，server 更新了 SKILL.md，下一次載入又會問一次。
+
+想完全不問，可以在 user 或 managed settings 加一條 allow 規則 `Skill(mcp__chatlog__*)`（要 2.1.331 以上）。這條規則對 user、local scope 加的 server 和 managed server 有效，對 connectors、`.mcp.json` 裡的 server、plugin 帶的 server 無效，也不能只針對單一 skill 的名稱放行。這段是照官方文件整理的，我還沒實測。
+
 ---
 
 ## subagent 讀不到？少的只是一個 Skill 工具
@@ -264,7 +278,7 @@ Loaded MCP skill 'probe-usage' from skill://probe-usage/SKILL.md
 
 ### 打 / 看不到 /server:skill 怎麼辦？
 
-確認用互動終端機而非 `-p`、版本 2.1.331 以上、debug log 顯示 protocolEra 為 modern。
+先跑 `/skills` 看清單裡有沒有。沒有的話依序確認：用的是終端機或 Desktop 本機 session 而不是 `-p`；版本 2.1.331 以上；模型是 Fable 或 Opus 4.8、Sonnet 5、Haiku 5.5 以後；直連 Anthropic，`/status` 的 Features 列沒有被環境變數關掉；`/mcp` 頁上這個 server 有 Protocol 列，debug log 顯示 protocolEra 為 modern。
 
 ### subagent 叫不到 server skill？
 
@@ -293,3 +307,4 @@ subagent 的 tools 若有白名單，要加上 Skill；skill 帶附屬檔的話�
 - [python-sdk PR #3485：Add Skills extension](https://github.com/modelcontextprotocol/python-sdk/pull/3485)：Python SDK 的 skills 實作
 - [Claude Code MCP 文件](https://code.claude.com/docs/en/mcp)：「Use skills from MCP servers」一節與 MCP skill 的可用情境
 - [Claude Code headless 文件](https://code.claude.com/docs/en/headless)：`-p` 模式不支援 MCP server skill 的出處
+- [Claude Code skills 文件](https://code.claude.com/docs/en/skills)：MCP skill 不生效的 frontmatter 欄位與功能
