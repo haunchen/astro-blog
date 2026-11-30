@@ -1,8 +1,10 @@
 ---
 title: "Zeabur 結束營運搬家：我用 Claude Code 把 8 個服務搬出 Zeabur 的實際流程"
 date: 2026-10-17
-updated: 2026-11-19
+updated: 2026-11-30
 changelog:
+  - date: 2026-11-30
+    note: "補 Zeabur 開源版自架選項，更正退款期限後的辦理方式與撥款時間"
   - date: 2026-11-19
     note: "補第三方費用改向供應商申請減免、官方遷移指南已上線、n8n 金鑰外洩數字"
   - date: 2026-11-14
@@ -25,10 +27,11 @@ Zeabur 在 2026 年 10 月 17 日寄信宣布停止營運。信裡最該畫線�
 | 共享叢集 | 12 月 1 日起所有服務暫停（可手動恢復來備份資料） |
 | 專用伺服器 | 12 月 1 日起停止續費，在各自到期日關閉並刪除資料，可能早於 12 月 31 日 |
 | 全部（官方建議） | 11 月 30 日前完成網站、應用程式、資料庫遷移 |
-| 退款工單、資安損失申請 | 11 月 30 日截止 |
+| 資安事件損失申請 | 11 月 30 日截止 |
+| 帳戶餘額退款 | 11 月 30 日前開工單，之後改用 Email 辦理 |
 | 全部（最終） | 12 月 31 日所有服務停止，服務資料一併刪除 |
 
-上面的時程以 Zeabur 10 月 22 日的[官方說明](https://zeabur.com/blogs/migration-refunds-and-security-claims)為準，原文寫的是「Recommended deadline: complete all migration by November 30」。如果你在共享叢集上，從公告那天算起只剩 45 天。
+上面的時程以 Zeabur 10 月 22 日的[官方說明](https://zeabur.com/blogs/migration-refunds-and-security-claims)為準，原文寫的是「Recommended deadline: complete all migration by November 30」。共享叢集從公告那天算起只有 45 天；12 月 1 日之後服務會停，但到 12 月 31 日前還能手動恢復來備份。
 
 我 7 月剛好搬過一次。當時 Zeabur 上有 8 個服務：一個 nginx 反向代理、WordPress 加 MariaDB 加 Redis，以及 4 個用 Caddy 跑的靜態 landing page。搬家的原因跟後來的事件無關，是 WordPress 已經被我自己寫的 Astro 部落格取代，剩下的東西沒理由再放在那裡。
 
@@ -75,8 +78,11 @@ Zeabur 的方便在於什麼都能丟上去。搬家時要反過來想：每一�
 | WordPress | 能靜態化就靜態化；要留後台就去 VPS 或 WordPress 代管主機 | 已被 Astro 取代，封存後直接拆 |
 | 資料庫（PostgreSQL、MySQL） | 代管資料庫服務，或跟應用程式一起放 VPS | 沒用到 |
 | n8n 等需要常駐、有狀態的服務 | VPS 或自家機器加 Docker | 我的 n8n 本來就跑在家裡的 Linux |
+| 想維持原本的操作方式、整包搬 | Zeabur 開源版自架在自己的 VPS | 沒用到（我搬的時候還沒有） |
 
 我不推單一平台，原因是 Zeabur 這次教的事：所有東西放在同一個地方，那個地方一出事就全部一起出事。靜態站放 Pages 幾乎零維護，值得搬過去；有狀態的服務就沒有那麼輕鬆的去處，得接受自己顧一台機器，或付錢給代管服務。
+
+最後一列是 11 月 23 日才出現的選項：Zeabur 發布了開源版 0.3.0（[GitHub](https://github.com/zeabur-oss/zeabur)，Apache-2.0 授權），主打把服務搬到你自己的伺服器上繼續用同一套介面。好處是專案和服務的設定方式不用重學；代價是你把所有服務又收回單一一台機器，那台機器的維運、備份和資安都變成你的事。它需要有公開 IP、80 與 443 埠對外開放的伺服器，K3s 本身就要吃約 1900 MiB 記憶體，小台 VPS 要先算過。
 
 ## 第三步：靜態站搬到 Cloudflare Pages
 
@@ -121,7 +127,7 @@ grep -rn "舊網域.tw" --include="*.py" --include="*.html" --include="*.js" .
 
 ### 先恢復服務，再備份
 
-共享叢集 12 月 1 日起會暫停服務。暫停之後要備份，得先在控制台手動恢復服務，資料庫跑起來了才 dump 得出來。不要等到那時候，現在就先做一次備份。
+共享叢集 12 月 1 日起會暫停服務。暫停之後要備份，得先在控制台手動恢復服務，資料庫跑起來了才 dump 得出來。12 月 31 日服務資料就會刪除，能早做就早做。
 
 ### PostgreSQL
 
@@ -239,14 +245,18 @@ Zeabur 已經開放自助轉出網域。各家註冊商的流程大同小異：
 
 Zeabur 10 月 22 日的官方說明列了兩張單：
 
-- 帳戶餘額退款
-- 10 月資安事件的損失申請
+- 帳戶餘額退款：11 月 30 日前走 Zeabur Support 開工單，過了這天改用 Email 聯繫辦理，不是截止就不退。退款以你實付的現金為上限，優先退回原付款方式；服務用到 12 月底的帳戶，官方預計 2027 年 1 月 10 日前撥款完成
+- 10 月資安事件的損失申請：另開一張 Support 工單，11 月 30 日截止
 
-都走 Zeabur Support，11 月 30 日截止。但 10 月 28 日的[後續說明](https://zeabur.com/zh-TW/blogs/october-2026-security-incident-follow-up)改口了：Zeabur「無法支付 10 月資安事件所衍生的第三方服務費用」，改成協助你向第三方供應商申請減免或退款。實際要做的是拿官方事故報告去跟 OpenAI、AWS 這類供應商申訴，供應商要更多證明時，再開工單請 Zeabur 提供。帳戶餘額退款不受影響，照常申請。
+但損失申請這張，10 月 28 日的[後續說明](https://zeabur.com/zh-TW/blogs/october-2026-security-incident-follow-up)改口了：Zeabur「無法支付 10 月資安事件所衍生的第三方服務費用」，改成協助你向第三方供應商申請減免或退款。實際要做的是拿官方事故報告去跟 OpenAI、AWS 這類供應商申訴，供應商要更多證明時，再開工單請 Zeabur 提供。帳戶餘額退款不受影響，照常申請。
 
 ## 交給 AI 搬家，要注意什麼
 
-Zeabur 10 月 20 日上線了給 Claude Code、Codex 這類 coding agent 讀的[遷移指南](https://zeabur.com/zh-TW/blogs/migrate-from-zeabur)，10 月 23 日又出了〈[離開 Zeabur 前的最後檢查](https://zeabur.com/blogs/leaving-zeabur-checklist)〉，讓 agent 先唯讀盤點還在計費的項目、還沒匯出的資料和還指向 Zeabur 的設定。兩份都明講：不要把 Zeabur API token、伺服器密碼或私鑰貼進對話。我自己的經驗是，這條路確實省時間，但有幾件事要先想好。
+Zeabur 10 月 20 日上線了給 Claude Code、Codex 這類 coding agent 讀的[遷移指南](https://zeabur.com/zh-TW/blogs/migrate-from-zeabur)，10 月 23 日又出了〈[離開 Zeabur 前的最後檢查](https://zeabur.com/blogs/leaving-zeabur-checklist)〉，讓 agent 先唯讀盤點還在計費的項目、還沒匯出的資料和還指向 Zeabur 的設定。兩份都明講：不要把 Zeabur API token、伺服器密碼或私鑰貼進對話。
+
+如果你選的是 Zeabur 開源版，官方另外寫了一份給 agent 照做的[搬家文件](https://oss.zeabur.com/zh-TW/docs/zeabur/get-started/from-zeabur-com)：盤點 Zeabur 上的服務、建議伺服器規格與月費、用 Zeatend 裝好 K3s、一個 `helm install` 裝好開源版、重建服務並用 `sslip.io` 的網址逐一測試，你同意後才切換。付款、每次寫入新叢集、建立管理員的通行密鑰、切換時間與改 DNS，這幾步它會停下來等你。有一個坑要先知道：用映像檔建立的服務預設記憶體上限是 256 MiB，在 Zeabur 用得比這多的服務會被 `OOMKilled`，搬過去要記得調大。
+
+我自己的經驗是，交給 AI 搬家確實省時間，但有幾件事要先想好。
 
 **先只給讀的權限。** 第一個階段只讓它盤點。盤點結果看過、確認它理解的架構跟你知道的一致，才進入會改東西的階段。
 
@@ -260,7 +270,7 @@ Zeabur 10 月 20 日上線了給 Claude Code、Codex 這類 coding agent 讀的[
 
 我那次能在一兩個小時內搬完，前提是 8 個服務裡沒有一個要搬資料庫，大部分的操作又可以交給 Claude Code。你的情況如果有資料庫、有 n8n、有在 Zeabur 買的網域，時間要抓得比我寬很多。
 
-如果你今天只能先做一件事，就先做盤點：列出每個服務、它的死線、它有沒有狀態。列完你就知道自己是 45 天後要搬完，還是還有一點餘裕。
+如果你今天只能先做一件事，就先做盤點：列出每個服務、它的死線、它有沒有狀態。列完你就知道哪些服務 12 月 1 日就會停、哪些要趕在 12 月 31 日資料刪除前帶走。
 
 ## 常見問題
 
@@ -270,7 +280,7 @@ Zeabur 10 月 20 日上線了給 Claude Code、Codex 這類 coding agent 讀的[
 
 ### 12 月 1 日之後，共享叢集的資料還救得回來嗎？
 
-官方說暫停後仍可手動恢復服務來備份，但 12 月 31 日服務資料就會刪除，官方建議的遷移期限是 11 月 30 日。現在就先備份一次。
+救得回來。官方說暫停後仍可在控制台手動恢復服務來備份，但 12 月 31 日服務資料就會刪除，這天之後就沒有機會了。
 
 ### 搬到新平台後，環境變數可以照抄嗎？
 
@@ -278,7 +288,7 @@ Zeabur 10 月 20 日上線了給 Claude Code、Codex 這類 coding agent 讀的[
 
 ### Zeabur 的替代方案推薦哪個？
 
-依服務類型分：靜態站用 Cloudflare Pages 等託管服務，有資料庫或常駐服務的放 VPS 或代管資料庫。
+依服務類型分：靜態站用 Cloudflare Pages 等託管服務，有資料庫或常駐服務的放 VPS 或代管資料庫。想保留原本的操作方式，可以用 Zeabur 開源版自架在自己的 VPS，但所有服務會集中在那一台機器，維運和資安要自己扛。
 
 ## 參考資料與延伸閱讀
 
@@ -288,6 +298,9 @@ Zeabur 10 月 20 日上線了給 Claude Code、Codex 這類 coding agent 讀的[
 - [2026 年十月資安事件（Zeabur 官方部落格，2026-10-19）](https://zeabur.com/zh-TW/blogs/october-2026-security-incident)：n8n 加密金鑰外洩的數字出自這裡
 - [搬出 Zeabur：把這份指南交給你的 Coding Agent（Zeabur 官方部落格，2026-10-20）](https://zeabur.com/zh-TW/blogs/migrate-from-zeabur)
 - [離開 Zeabur 前的最後檢查（Zeabur 官方部落格，2026-10-23）](https://zeabur.com/blogs/leaving-zeabur-checklist)
+- [Zeabur OSS: keep using Zeabur on your own server（Zeabur 官方部落格，2026-11-25）](https://zeabur.com/blogs/migrate-to-zeabur-oss)
+- [從 Zeabur 搬到開源版（Zeabur 開源版文件）](https://oss.zeabur.com/zh-TW/docs/zeabur/get-started/from-zeabur-com)：給 coding agent 照做的搬家流程
+- [zeabur-oss/zeabur（GitHub）](https://github.com/zeabur-oss/zeabur)：0.3.0 於 2026-11-23 發布
 - [Zeabur 停止營運通知信全文（LINUX DO 論壇轉貼）](https://linux.do/t/topic/3035894)：10 月 17 日通知信原文
 - [Zeabur Status — Incident 1091243](https://status.zeabur.com/incident/1091243)：10 月事件公告
 - [n8n CLI commands](https://docs.n8n.io/hosting/cli-commands/)：workflow 與 credentials 匯出匯入
