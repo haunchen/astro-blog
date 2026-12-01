@@ -14,7 +14,7 @@ Meta 的 AI 助理 Muse 出來一陣子了，但從台灣直接打開 muse.ai �
 
 先看全貌：
 
-![用 Gemini 遠端申請 Meta Muse 的五步驟流程圖：啟動遠端環境、提供信箱、輸入驗證碼、接手確認條款、手機登入兌換邀請碼](./images/gemini-muse-signup-flowchart.webp)
+![用 Gemini 遠端註冊 Meta Muse 的五個步驟：開啟遠端電腦網路存取、切到任務模式叫 Neon 去註冊、回驗證碼並交代生日、接手畫面自己按確認、手機 App 兌換邀請碼](./images/muse-signup-steps.webp)
 
 ## 事前準備
 
@@ -135,4 +135,4 @@ Muse 目前沒有對台灣開放，跨區註冊可能違反 Meta 的地區限制
 
 ## 參考資料與延伸閱讀
 
-- [剛來學：用 Gemini 遠端申請 Meta Muse 圖卡教學](https://www.facebook.com/share/p/1EZg9Aczg1/)
+- [Muse 官方網站](https://muse.ai/)
