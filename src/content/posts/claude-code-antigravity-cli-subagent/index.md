@@ -5,8 +5,6 @@ description: "Antigravity 條款 12 月 1 日改寫，明確允許從 Claude Cod
 category: "tools"
 tags: ["claude-code", "Gemini"]
 cover: "./images/cover.webp"
-draft: true
-publishAt: 2026-12-03
 ---
 > 實測環境：Windows 11、agy 1.5.22、Claude Code 2.1.335（2026-12-03）。條款與 FAQ 依 2026-12-03 重讀的版本。
 
