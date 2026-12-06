@@ -2,7 +2,7 @@
 
 Goal: 把 2026-12-06 盤點判定「真的要修」的項目一次修完、掛同一個 PR：pre-commit 驗分類與封面（#64）、三份 llms.txt 取文章路徑的重複程式碼抽成共用（#47）、`_headers` 與 `verify-headers` 的 CSP 期望值在 PR CI 比對（#72）、`verify-robots` 失敗分類（#37）、舊 WP 網址補一條 301（#74 個案一）、關掉 Cloudflare JS Detections 後收回 `script-src 'unsafe-inline'` 並更正 Bot Fight 的過時文字（#70、#37）。
 
-Done when: `npm test` 全綠且包含新增的四個測試檔；`npm run build && npm run verify:seo` 全過；`public/_headers` 的 enforcing CSP 的 `script-src` 不含 `'unsafe-inline'`、檔內不再有 `Content-Security-Policy-Report-Only`；`grep -rn "resolveArticlePath\|resolveMarkdownPath" scripts/` 無輸出；`grep -rn "Bot Fight 模式的 JS Detections" scripts/ public/` 無輸出；合併部署後 `npm run verify:headers` 全過（含 ETag 檢查為 PASS）。
+Done when: `npm test` 全綠且包含新增的四個測試檔；`npm run build && npm run verify:seo` 全過；`public/_headers` 的 enforcing CSP 的 `script-src` 不含 `'unsafe-inline'`、改含兩個 sha256、檔內不再有 `Content-Security-Policy-Report-Only`；`grep -rn "resolveArticlePath\|resolveMarkdownPath" scripts/` 無輸出；`grep -rn "Bot Fight 模式的 JS Detections" scripts/ public/` 無輸出；合併部署後 `npm run verify:headers` 全過（含「內聯 script 與 CSP 放行的 hash 一致」為 PASS；ETag 那條維持「已知例外」）。
 
 Architecture: 每個修補各自抽出一支 `scripts/lib/` 純函式模組並補單元測試，CLI／hook 只負責 I/O。CSP 期望值從 `verify-headers.mjs` 移到 `scripts/lib/csp.mjs`，一條單元測試讀 `public/_headers` 比對它，靠 `seo-pr.yml` 已有的 `npm test` 在 PR 上執行，不改 workflow。收緊 CSP 放在最後，前面有一道正式站閘門（Task 6）。
 
@@ -13,7 +13,8 @@ Context: `CONTEXT.md`
 範圍說明：
 - 盤點時列的「#64 `modifiedTime` 補 `.toISOString()`」不做。`src/layouts/BaseLayout.astro:23` 的 `article.modifiedTime` 型別是 `Date`，`:216` 已經自己呼叫 `.toISOString()`，產出也驗過是 ISO 字串，兩邊沒有不一致。
 - 收回 `'unsafe-inline'` 偏離了 `docs/plans/2026-08-04-adsense-placement.md` 檔尾「三次抽查、間隔一週」的原訂驗收條件，這是使用者的決定。風險：某種沒抽查到的廣告素材若用內聯腳本，會被 CSP 擋下、版位空白，不會報錯。因應：Task 6 在 JS Detections 關閉後做一次抽查，Task 8 把偏離和回退方法寫進 spec。回退只要 revert Task 7 的 commit。
-- Cloudflare JS Detections 的 API 呼叫由主對話在 plan 之外執行（需要使用者的 token），不在任何 task 裡。
+- Cloudflare JS Detections 的 API 呼叫由主對話在 plan 之外執行（需要使用者的 token），不在任何 task 裡。2026-12-06 已關閉；API 要用 `PUT` 帶完整設定，`PATCH` 對 API token 回 10405。
+- Task 6 閘門的實測結果改變了 Task 7、8 的做法：關掉 JS Detections 後，嚴格版 CSP 下仍有兩則內聯違規，來源是 Cloudflare Google 代碼閘道注入的兩段 GA4 script（只對瀏覽器 UA 注入，內容在不同頁面、請求與 Chrome／Firefox／iOS Safari UA 下都相同）。使用者決定以 sha256 放行這兩段，並讓 `verify-headers` 每天以瀏覽器 UA 重算 hash 比對。代價：Google 改了那兩段內容時 GA4 可能停止收資料，直到日檢紅燈、更新 hash 為止。另外 HTML 的 ETag 在關掉 JS Detections 後仍沒有回來（與 pages.dev 的差異剩閘道的兩段內聯 script 與 `/.webmcp/bridge.js` 的 script 標籤，哪個造成的沒有拆開驗），使用者決定 ETag 維持「已知例外」。
 
 ## Global Constraints
 
@@ -889,25 +890,44 @@ Step 3: 正式站文章頁的 Report-Only 沒有 script-src 內聯違規
 
 Expected: 沒有任何 `script-src` 的違規（Report-Only 那份就是 Task 7 之後的 enforcing 內容，這裡零違規＝收緊後不會擋到東西）。有違規就記下 blocked URI 與來源，停下回報。
 
+實測結果（2026-12-06）：Step 1 通過（約 30 秒後各次請求都不再注入）。Step 2 不成立，ETag 仍沒有回來。Step 3 有兩則內聯違規，來源是 Google 代碼閘道的兩段固定內容 GA4 script，AdSense 零違規（以 `ReportingObserver` 的 buffered 報告確認，頁面插入的測試 script 有被記到，代表抓得到）。已停下回報，使用者決定 hash 放行、ETag 維持已知例外，Task 7、8 依此改寫。
+
 ---
 
-### Task 7: 收回 `script-src 'unsafe-inline'`，ETag 檢查轉為一般檢查
+### Task 7: `script-src` 以兩個 sha256 取代 `'unsafe-inline'`，verify-headers 每天比對內聯 script 的 hash
 
 Review: deep
 
 Files:
 - Modify: `public/_headers`
-- Modify: `scripts/lib/csp.mjs`（`EXPECTED_CSP_DIRECTIVES`）
-- Modify: `scripts/verify-headers.mjs`（`VALIDATOR_CHECK` 與它的執行區塊）
+- Modify: `scripts/lib/csp.mjs`（`EXPECTED_CSP_DIRECTIVES`，新增 `INLINE_SCRIPT_HASHES`、`inlineScriptHashes`、`diffInlineScriptHashes`、`missingRawTokens`）
+- Modify: `scripts/lib/csp.test.mjs`
+- Modify: `scripts/verify-headers.mjs`（新增內聯 script hash 檢查；`VALIDATOR_CHECK` 的註解與訊息）
 
 Interfaces:
-- Consumes: `EXPECTED_CSP_DIRECTIVES`、`readEnforcedCsp`（Task 3）
+- Consumes: `EXPECTED_CSP_DIRECTIVES`、`parseCsp`、`diffCsp`、`readEnforcedCsp`（Task 3）
+- Produces:
+  - `INLINE_SCRIPT_HASHES: string[]`：CSP 放行的內聯 script hash，每個元素是含單引號的 CSP 來源字串，例如 `"'sha256-…='"`，大小寫照原樣
+  - `inlineScriptHashes(html: string): string[]`：HTML 中每段「可執行的內聯 script」的 CSP hash 來源字串，依出現順序
+  - `diffInlineScriptHashes(allowed: string[], found: string[]): string[]`：問題清單，空陣列＝一致
+  - `missingRawTokens(cspValue: string, tokens: string[]): string[]`：`tokens` 中沒有逐字（大小寫敏感）出現在 `cspValue` 的那些
 
-Done when: `npm test` 全過（含 `public/_headers 的 enforcing CSP 與 EXPECTED_CSP_DIRECTIVES 一致`）；`grep -n "Content-Security-Policy-Report-Only" public/_headers` 無輸出；`grep -n "Bot Fight 模式的 JS Detections" public/_headers scripts/` 無輸出；`npm run build && npm run verify:seo` 全過。
+Done when: `npm test` 全過（含 `public/_headers 的 enforcing CSP 與 EXPECTED_CSP_DIRECTIVES 一致` 與新加的 hash 測試）；`grep -n "Content-Security-Policy-Report-Only" public/_headers` 無輸出；`grep -n "Bot Fight 模式的 JS Detections" public/_headers scripts/` 無輸出；`npm run build && npm run verify:seo` 全過；`node scripts/verify-headers.mjs` 對正式站跑時，「內聯 script 與 CSP 放行的 hash 一致」那項的問題只有「回應標頭的 CSP 沒有逐字含 …」兩行（線上還沒部署），沒有「不在 CSP 放行清單」或「找不到」。
 
-Step 1: `_headers` 的 enforcing CSP 拿掉 `'unsafe-inline'`
+背景（implementer 需要知道的事實，主對話已在正式站實測）：
+- Cloudflare 的 Google 代碼閘道在邊緣對瀏覽器 UA 的 HTML 請求注入兩段內聯 `<script>`（無 `src`、無 `type`），sha256 是 `w/pEWm8fZLUDl1f/X3pjnBU175davYrxw3I5bh7wUHQ=` 與 `n8EGvd+f0qUCWGy8Y7UVeKDrBiP6td4UjWKroJeastE=`。用 Node 預設 UA 抓不到這兩段，必須帶瀏覽器 UA。
+- CSP 規格：`script-src` 只要含任何 hash 或 nonce，瀏覽器就忽略 `'unsafe-inline'`。所以兩者不能並存，hash 加進去 `'unsafe-inline'` 就得拿掉。
+- hash 的 base64 大小寫敏感，但 `parseCsp` 會把所有來源轉小寫（為了 `'SELF'` 這類關鍵字），因此 `diffCsp` 看不出 hash 大小寫被改壞。這就是要另外有 `missingRawTokens` 的原因：凡是比對 hash 的地方都用原字串，不經過 `parseCsp`。
 
-`public/_headers` 中以 `  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com` 開頭的那一行，把 `script-src 'self' 'unsafe-inline' ` 改成 `script-src 'self' `，該行其餘內容不動。
+Step 1: `_headers` 的 enforcing CSP 換掉 `'unsafe-inline'`
+
+`public/_headers` 中以 `  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com` 開頭的那一行，把 `script-src 'self' 'unsafe-inline' ` 改成：
+
+```
+script-src 'self' 'sha256-w/pEWm8fZLUDl1f/X3pjnBU175davYrxw3I5bh7wUHQ=' 'sha256-n8EGvd+f0qUCWGy8Y7UVeKDrBiP6td4UjWKroJeastE=' 
+```
+
+（結尾保留一個空白，接回原本的 `https://static.cloudflareinsights.com`），該行其餘內容不動。
 
 Step 2: 刪掉 Report-Only 整段
 
@@ -919,8 +939,10 @@ Step 3: 改寫 CSP 註解中已不成立的段落
 
 ```
   #   - script-src 不含 'unsafe-inline'：astro.config.mjs 已設 vite.build.assetsInlineLimit: 0，
-  #     Astro 不再把小體積 hoisted script 內聯，全站 0 個內聯 script。代價：不能寫
+  #     Astro 不再把小體積 hoisted script 內聯，本站程式碼產出 0 個內聯 script。代價：不能寫
   #     is:inline 的 <script>，會被 CSP 擋掉。
+  #     那兩個 sha256 放行的不是本站程式碼，是 Cloudflare Google 代碼閘道在邊緣注入的兩段
+  #     內聯 script（見下面 GA4 那則）。
 ```
 
 (b) style-src 那則的最後兩行：
@@ -940,29 +962,68 @@ Step 3: 改寫 CSP 註解中已不成立的段落
 
 ```
   #   - AdSense 例外（docs/specs/monetization.md R10、D5）：放寬的是下面這組具名來源，
-  #     script-src 不帶 'unsafe-inline'。
-  #     AdSense 不需要 script-src 的 'unsafe-inline'：Report-Only 實測時唯一的內聯違規
-  #     來源是 Cloudflare JS Detections，不是 AdSense，JS Detections 關閉後就收回了。
+  #     script-src 不帶 'unsafe-inline'。2026-12-06 在嚴格版 CSP 下實測兩篇文章頁，
+  #     AdSense 沒有任何內聯 script 違規；更早看到的內聯違規來自 Cloudflare JS Detections
+  #     （已在 zone 上關閉）與 Google 代碼閘道（以 sha256 放行）。
   #     日後若某種廣告素材被擋（console 出現 script-src 的 inline 違規，且來源是
   #     AdSense），加回 'unsafe-inline' 之前先看 docs/specs/monetization.md D5：nonce 與
   #     'strict-dynamic' 在靜態 HTML 上走不通，只對文章頁放寬只能在
-  #     functions/_middleware.js 做。
+  #     functions/_middleware.js 做。真要加回，兩個 sha256 也得一起拿掉：script-src 裡
+  #     只要有 hash，瀏覽器就忽略 'unsafe-inline'。
 ```
 
 (d) Cloudflare Web Analytics 那則底下的 JS Detections 註記：從 `  #     註：Bot Fight 模式的 JS Detections 另外會注入一段每次請求內容都不同的` 到 `  #     的判讀結論，別再重算一次。` 為止，換成：
 
 ```
   #     註：Cloudflare JS Detections 會注入一段每次請求內容都不同的 inline script，
-  #     無法用 hash 放行，也會因為改寫 HTML 而讓 ETag 消失。zone 上已用 API 關閉
-  #     （PATCH /zones/<id>/bot_management 帶 {"enable_js": false}；dashboard 在 Bot Fight
-  #     關閉後沒有這個開關）。若 console 又冒出 inline 違規、或 HTML 又沒有 ETag，先查它。
+  #     無法用 hash 放行。zone 上已用 API 關閉（PUT /zones/<id>/bot_management，body 帶
+  #     完整設定、enable_js 改為 false；dashboard 在 Bot Fight 關閉後沒有這個開關）。
+  #     若 console 又冒出內容每次都不同的 inline 違規，先查它是否又被開啟。
 ```
 
-Step 4: 期望值同步
+(e) GA4 那則：在 `  #     的稽核項（同 AdSense 那段的理由）。` 這一行之後（`  #     script-src 補 www.googletagmanager.com：…` 之前）插入：
 
-`scripts/lib/csp.mjs` 的 `EXPECTED_CSP_DIRECTIVES`：
-- `"script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com ...` 把 `'unsafe-inline' ` 拿掉，其餘來源不動。
-- 上方註解的這兩行：
+```
+  #     閘道另外會在 <head> 注入兩段內聯 script（只對瀏覽器 UA），由 script-src 的兩個
+  #     sha256 放行；內容在不同頁面、請求與瀏覽器之間都相同，所以 hash 放得住。Google
+  #     若改了這兩段，hash 對不上，GA4 可能停止收資料（網站本身不受影響）。
+  #     scripts/verify-headers.mjs 每天以瀏覽器 UA 抓頁面重算 hash，對不上會紅燈，屆時把
+  #     新 hash 同步到這裡與 scripts/lib/csp.mjs 的 INLINE_SCRIPT_HASHES。
+```
+
+Step 4: 期望值同步與 hash 工具
+
+`scripts/lib/csp.mjs`：
+
+(a) 檔頭 `import` 區（目前沒有 import）加：
+
+```js
+import { createHash } from 'node:crypto';
+```
+
+(b) 在 `export const EXPECTED_CSP_DIRECTIVES = [` 之前加：
+
+```js
+/**
+ * script-src 以 hash 放行的內聯 script：Cloudflare Google 代碼閘道在邊緣注入的兩段
+ * GA4 程式碼（只對瀏覽器 UA 注入，內容固定、全站相同）。理由與代價見 public/_headers
+ * 的 GA4 那則註解。
+ * 大小寫照原樣：base64 大小寫敏感，比對時不能經過 parseCsp（它會轉小寫），要用
+ * missingRawTokens。
+ */
+export const INLINE_SCRIPT_HASHES = [
+  "'sha256-w/pEWm8fZLUDl1f/X3pjnBU175davYrxw3I5bh7wUHQ='",
+  "'sha256-n8EGvd+f0qUCWGy8Y7UVeKDrBiP6td4UjWKroJeastE='",
+];
+```
+
+(c) `EXPECTED_CSP_DIRECTIVES` 裡 `"script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com ...` 那個字串改成 template literal，`'unsafe-inline'` 換成兩個 hash，其餘來源與順序不動：
+
+```js
+  `script-src 'self' ${INLINE_SCRIPT_HASHES.join(' ')} https://static.cloudflareinsights.com https://pagead2.googlesyndication.com https://tpc.googlesyndication.com https://partner.googleadservices.com https://adservice.google.com https://www.googletagservices.com https://fundingchoicesmessages.google.com https://ep2.adtrafficquality.google https://www.googletagmanager.com`,
+```
+
+(d) 上方註解的這兩行：
   ```js
     // AdSense 那一長串來源與 script-src 的 'unsafe-inline'：為什麼要讓步、付出了什麼、
     // 未來怎麼收回，全寫在 public/_headers 的 CSP 註解區（docs/specs/monetization.md D5），
@@ -974,53 +1035,228 @@ Step 4: 期望值同步
   ```
   下一行起（`// 這裡不重述。但這支腳本的職責要分清楚：…`）不動。
 
-Step 5: 跑測試
+(e) 檔尾（`readEnforcedCsp` 之後）加三個函式：
+
+```js
+// 會被 script-src 管到的 <script> type。其餘（application/ld+json 等資料區塊）瀏覽器
+// 不執行，CSP 也不管。
+const EXECUTABLE_SCRIPT_TYPES = new Set(['', 'text/javascript', 'application/javascript', 'module']);
+
+/**
+ * 算出 HTML 中每段可執行內聯 script 的 CSP hash 來源字串（`'sha256-<base64>'`），依出現順序。
+ * 有 src 的、type 不可執行的（JSON-LD）略過。內容取 <script> 與 </script> 之間的原始文字，
+ * 不做任何正規化——瀏覽器算 hash 用的就是這段原文。
+ */
+export function inlineScriptHashes(html) {
+  const hashes = [];
+  for (const m of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)) {
+    const attrs = m[1];
+    if (/\ssrc\s*=/i.test(attrs)) continue;
+    const type = (attrs.match(/\stype\s*=\s*["']?([^"'\s>]+)/i)?.[1] ?? '').toLowerCase();
+    if (!EXECUTABLE_SCRIPT_TYPES.has(type)) continue;
+    hashes.push(`'sha256-${createHash('sha256').update(m[2], 'utf8').digest('base64')}'`);
+  }
+  return hashes;
+}
+
+/**
+ * 比對頁面上實際的內聯 script hash 與 CSP 放行清單，回傳問題清單（空陣列＝一致）。
+ * 雙向：頁面多出的會被瀏覽器擋下；清單多出的代表那段注入已經變了或不見了。
+ * 一段都沒有也算問題：這項檢查靠瀏覽器 UA 才拿得到閘道注入的內容，抓到零段時
+ * 比對會空洞地通過，必須明講。
+ */
+export function diffInlineScriptHashes(allowed, found) {
+  const problems = [];
+  if (found.length === 0) {
+    problems.push('頁面上一段內聯 script 都沒有：Google 代碼閘道的注入不見了，或請求沒被當成瀏覽器');
+  }
+  const allowedSet = new Set(allowed);
+  const foundSet = new Set(found);
+  const blocked = [...foundSet].filter((h) => !allowedSet.has(h));
+  const unused = [...allowedSet].filter((h) => !foundSet.has(h));
+  if (blocked.length) problems.push(`有內聯 script 不在 CSP 放行清單（瀏覽器會擋下）：${blocked.join(' ')}`);
+  if (unused.length) problems.push(`CSP 放行的 hash 在頁面上找不到：${unused.join(' ')}`);
+  return problems;
+}
+
+/**
+ * 回傳 tokens 中沒有逐字出現在 CSP 值裡的那些（大小寫敏感）。
+ * 給 hash 這種大小寫敏感的來源用；parseCsp 會轉小寫，比不出 hash 被改壞。
+ */
+export function missingRawTokens(cspValue, tokens) {
+  const present = new Set(cspValue.split(/[\s;]+/).filter(Boolean));
+  return tokens.filter((t) => !present.has(t));
+}
+```
+
+Step 5: 測試
+
+`scripts/lib/csp.test.mjs`：import 那行改成
+
+```js
+import {
+  EXPECTED_CSP_DIRECTIVES,
+  INLINE_SCRIPT_HASHES,
+  parseCsp,
+  diffCsp,
+  readEnforcedCsp,
+  inlineScriptHashes,
+  diffInlineScriptHashes,
+  missingRawTokens,
+} from './csp.mjs';
+```
+
+檔尾加（`alert(1)` 的 sha256 base64 是 `bhHHL3z2vDgxUt0W3dWQOrprscmda2Y5pLsLg4GF+pI=`，已用 `printf 'alert(1)' | openssl dgst -sha256 -binary | base64` 驗過）：
+
+```js
+test('inlineScriptHashes：只算可執行的內聯 script，略過有 src 與 JSON-LD 的', () => {
+  const html = [
+    '<script>alert(1)</script>',
+    '<script src="/a.js"></script>',
+    '<script type="application/ld+json">{"a":1}</script>',
+    '<SCRIPT type="module">alert(1)</SCRIPT>',
+    '<script data-src="x">alert(1)</script>',
+  ].join('');
+  const h = "'sha256-bhHHL3z2vDgxUt0W3dWQOrprscmda2Y5pLsLg4GF+pI='";
+  assert.deepEqual(inlineScriptHashes(html), [h, h, h]);
+});
+
+test('diffInlineScriptHashes：一致時沒有問題', () => {
+  assert.deepEqual(diffInlineScriptHashes(["'sha256-a'", "'sha256-b'"], ["'sha256-b'", "'sha256-a'"]), []);
+});
+
+test('diffInlineScriptHashes：頁面多出、清單多出都會報', () => {
+  assert.deepEqual(diffInlineScriptHashes(["'sha256-a'"], ["'sha256-x'"]), [
+    "有內聯 script 不在 CSP 放行清單（瀏覽器會擋下）：'sha256-x'",
+    "CSP 放行的 hash 在頁面上找不到：'sha256-a'",
+  ]);
+});
+
+test('diffInlineScriptHashes：一段都沒抓到不能算通過', () => {
+  const problems = diffInlineScriptHashes([], []);
+  assert.equal(problems.length, 1);
+  assert.match(problems[0], /一段內聯 script 都沒有/);
+});
+
+test('missingRawTokens：大小寫不同視為缺少', () => {
+  assert.deepEqual(
+    missingRawTokens("script-src 'self' 'sha256-abc='; img-src 'self'", ["'sha256-abc='", "'sha256-ABC='"]),
+    ["'sha256-ABC='"],
+  );
+});
+
+test('public/_headers 的 enforcing CSP 逐字含 INLINE_SCRIPT_HASHES', () => {
+  const headers = readFileSync(new URL('../../public/_headers', import.meta.url), 'utf8');
+  assert.deepEqual(missingRawTokens(readEnforcedCsp(headers), INLINE_SCRIPT_HASHES), []);
+});
+```
 
 Run: `npm test 2>&1 | grep -E "^# (pass|fail)"`
 Expected: `# fail 0`
 
-Step 6: ETag 檢查轉為一般檢查
+反向驗證（不 commit）：把 `public/_headers` 裡第一個 hash 的 `w/pE` 改成 `W/pE`，`npm test` 要紅在「逐字含 INLINE_SCRIPT_HASHES」那條（`EXPECTED_CSP_DIRECTIVES 一致` 那條會照樣綠，這正是要補的洞），還原後轉綠。
+
+Step 6: verify-headers 加內聯 script hash 檢查；ETag 註解改寫
 
 `scripts/verify-headers.mjs`：
 
-(a) `VALIDATOR_CHECK` 上方整段文件註解（從 `/**` 到 `*/`，開頭是「HTML 的快取驗證器（ETag / Last-Modified）——**已知例外，不計入失敗**。」）換成：
+(a) import 區加：
+
+```js
+import { INLINE_SCRIPT_HASHES, inlineScriptHashes, diffInlineScriptHashes, missingRawTokens } from './lib/csp.mjs';
+```
+
+若檔內已有 `import { … } from './lib/csp.mjs';`，把這四個名稱併進同一行，不要重複 import 同一模組。
+
+(b) 在 `VALIDATOR_CHECK` 宣告之後加：
 
 ```js
 /**
- * HTML 的快取驗證器（ETag / Last-Modified）。
+ * Google 代碼閘道只對瀏覽器的請求注入內聯 script，Node 預設 UA 拿到的 HTML 裡沒有。
+ * 版本號不必跟著更新：Cloudflare 看的是「像不像瀏覽器」，不是版本。
+ */
+const BROWSER_UA =
+  'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36';
+const INLINE_HASH_CHECK = {
+  path: '/',
+  name: '內聯 script 與 CSP 放行的 hash 一致',
+};
+```
+
+(c) 在 `for (const check of checks) { … }` 迴圈之後、ETag 那個 `{ const { headers, error } = await head(VALIDATOR_CHECK.path); … }` 區塊之前加：
+
+```js
+{
+  // 不走 head()：要用瀏覽器 UA 取 HTML 本文，head() 的快取是給標頭檢查共用的。
+  let problems;
+  try {
+    const res = await fetch(ORIGIN + INLINE_HASH_CHECK.path, {
+      redirect: 'follow',
+      headers: { 'user-agent': BROWSER_UA, accept: 'text/html' },
+    });
+    if (!res.ok) {
+      problems = [`請求回應 ${res.status}`];
+    } else {
+      const html = await res.text();
+      const csp = res.headers.get('content-security-policy') ?? '';
+      problems = [
+        ...diffInlineScriptHashes(INLINE_SCRIPT_HASHES, inlineScriptHashes(html)),
+        ...missingRawTokens(csp, INLINE_SCRIPT_HASHES).map(
+          (t) => `回應標頭的 CSP 沒有逐字含 ${t}（hash 大小寫敏感）`,
+        ),
+      ];
+    }
+  } catch (err) {
+    problems = [`請求失敗：${err.message}`];
+  }
+  if (problems.length) {
+    failed++;
+    console.log(`[FAIL] ${INLINE_HASH_CHECK.name}`);
+    for (const p of problems) console.log(`       ${INLINE_HASH_CHECK.path} → ${p}`);
+    console.log(
+      '       hash 對不上時：確認新內容仍是 Google 代碼閘道注入的，再把新 hash 同步到 ' +
+        'public/_headers 與 scripts/lib/csp.mjs 的 INLINE_SCRIPT_HASHES。',
+    );
+  } else {
+    console.log(`[PASS] ${INLINE_HASH_CHECK.name}`);
+  }
+}
+```
+
+(d) `VALIDATOR_CHECK` 上方整段文件註解（從 `/**` 到 `*/`，開頭是「HTML 的快取驗證器（ETag / Last-Modified）——**已知例外，不計入失敗**。」）換成下面這段。ETag 仍是已知例外，執行區塊的判斷邏輯（含「刻意不 failed++」）不動：
+
+```js
+/**
+ * HTML 的快取驗證器（ETag / Last-Modified）——**已知例外，不計入失敗**。
  *
- * Cloudflare JS Detections 開著時會在邊緣改寫 HTML，ETag 隨之消失（與 *.pages.dev
- * 對照可確診：同一份部署，正式網域無 ETag、pages.dev 有）。它已在 zone 上關閉，
- * 所以這條是一般檢查：ETag 不見了，最可能是 JS Detections 或其他邊緣改寫 HTML 的
- * 功能又被開起來。
+ * 正式網域的 HTML 沒有 ETag，同一份部署在 *.pages.dev 有：Cloudflare 在邊緣改寫了
+ * HTML，回應內容與來源不同，就把 Pages 送出的 ETag 丟掉。2026-07-23 量測時的改寫者是
+ * JS Detections；2026-12-06 用 API 關掉它之後 ETag 仍沒有回來，那時與 pages.dev 的
+ * 差異剩兩處邊緣注入：Google 代碼閘道的兩段內聯 script，與 /.webmcp/bridge.js 的
+ * script 標籤。是哪一處造成的沒有拆開驗過。
+ *
+ * 為什麼接受而不修：效益很小——HTML 已有 max-age=600，10 分鐘內不會重新驗證；真的
+ * 驗證時 304 相對於 brotli 壓縮後的 200 只省約 9.5 KB。crawl budget 也不是這個規模
+ * 網站的瓶頸。
+ *
+ * 保留這項檢查而不刪除：日檢仍會印出目前狀態，狀況若改變看得出來。
  */
 ```
 
-(b) 執行區塊裡的 `else { ... }`（印「[已知例外]」那段，含「刻意不 failed++」註解）換成：
-
-```js
-  } else {
-    failed++;
-    console.log(`[FAIL] ${VALIDATOR_CHECK.name}`);
-    console.log(
-      `       ${VALIDATOR_CHECK.path} → 兩者皆無（cf-cache-status: ${headers.get('cf-cache-status') ?? '?'}）。` +
-        '先查 zone 上的 JS Detections 是否又被開啟（API GET /zones/<id>/bot_management 的 enable_js）。',
-    );
-  }
-```
-
-同一區塊上方「抓不到回應是真的失敗，不適用下面那個「已知例外」——那項豁免只針對「請求成功但沒有 ETag／Last-Modified」這個特定狀況。」這兩行註解刪掉。
+(e) 同一個 ETag 區塊 `else` 分支印的第二段訊息 `'Bot Fight 模式的 JS Detections 改寫 HTML 導致 ETag 被丟棄，已評估接受。'` 換成 `'Cloudflare 邊緣改寫 HTML 導致 ETag 被丟棄（見 VALIDATOR_CHECK 上方註解），已評估接受。'`。
 
 Step 7: 建置與正式站確認
 
 Run: `npm run build && npm run verify:seo && node scripts/verify-headers.mjs`
-Expected: verify:seo 全過。verify-headers 在合併部署前只會有 CSP 那條 FAIL（線上還帶 `'unsafe-inline'`，屬預期，訊息應為 `script-src 多出未預期來源：'unsafe-inline'`），ETag 那條 PASS。
+Expected: verify:seo 全過。verify-headers 在合併部署前預期有兩項 FAIL，其餘 PASS 或維持「已知例外」：
+- CSP 那項：`script-src 缺少來源：'sha256-…' 'sha256-…'` 與 `script-src 多出未預期來源：'unsafe-inline'`（parseCsp 轉了小寫，訊息裡的 hash 是小寫，屬預期）
+- 「內聯 script 與 CSP 放行的 hash 一致」：只有兩行「回應標頭的 CSP 沒有逐字含 …」。若出現「不在 CSP 放行清單」「找不到」或「一段內聯 script 都沒有」，停下回報，不要改 hash 去湊
 
 Step 8: Commit
 
 ```bash
-git add public/_headers scripts/lib/csp.mjs scripts/verify-headers.mjs
-git commit -m "fix(csp): 關閉 JS Detections 後收回 script-src 的 'unsafe-inline'（#70）"
+git add public/_headers scripts/lib/csp.mjs scripts/lib/csp.test.mjs scripts/verify-headers.mjs
+git commit -m "fix(csp): script-src 以 hash 放行閘道注入的 GA4 內聯 script，收回 'unsafe-inline'（#70）"
 ```
 
 ---
@@ -1048,7 +1284,7 @@ R10 的「首輪實測」清單最後兩條：
 換成：
 
 ```markdown
-  - 卡點不是 AdSense 而是 JSD。2026-12-06 以 API（`PATCH /zones/<id>/bot_management` 帶 `{"enable_js": false}`）關閉 JS Detections，正式站以 Report-Only 再抽查一次零 `script-src` 違規後，enforcing CSP 收回 `'unsafe-inline'`、Report-Only 移除
+  - 卡點不是 AdSense 而是 JSD。2026-12-06 以 API（`PUT /zones/<id>/bot_management`，body 帶完整設定、`enable_js` 改為 false）關閉 JS Detections 後，在嚴格版 CSP（Report-Only）下抽查兩篇文章頁：AdSense 零 `script-src` 違規，唯一的內聯違規是 Cloudflare Google 代碼閘道注入的兩段 GA4 script。那兩段內容固定，改以 sha256 放行，enforcing CSP 收回 `'unsafe-inline'`、Report-Only 移除；`verify-headers` 每天以瀏覽器 UA 重算 hash 比對
   - 原訂的三次、間隔一週抽查（`docs/plans/2026-08-04-adsense-placement.md` 檔尾）沒有跑完就收回。風險：沒抽到的廣告素材若用內聯腳本，會被 CSP 擋下、版位空白，不會報錯。看到某版位長期空白、console 有來源為 AdSense 的 `script-src` inline 違規時，revert 收回的那個 commit 即可
 ```
 
@@ -1057,7 +1293,7 @@ R10 的「首輪實測」清單最後兩條：
 同檔「## 待正式站驗證的項目」清單第 1 條（開頭 `1. CSP 最小放行集（R10）：**第一次抽查已完成**`）整條換成：
 
 ```markdown
-1. CSP 最小放行集（R10）：2026-12-06 關閉 JS Detections 後收回 `'unsafe-inline'`，原訂三次抽查未跑完，風險與回退方式見 R10
+1. CSP 最小放行集（R10）：2026-12-06 關閉 JS Detections、以 sha256 放行閘道的兩段 GA4 script 後收回 `'unsafe-inline'`，原訂三次抽查未跑完，風險與回退方式見 R10
 ```
 
 Step 2: monetization.md D5
@@ -1065,7 +1301,7 @@ Step 2: monetization.md D5
 `### D5: 接受 \`script-src\` 放寬` 換成 `### D5: \`script-src\` 不放寬`，其下 `- **Decision**:` 那行換成：
 
 ```markdown
-- **Decision**: 實測 AdSense 不需要 `'unsafe-inline'`（見 R10），`script-src` 維持不含它。若日後某種素材證實非它不可，依下方理由選擇做法，並在 `_headers` 註解記錄
+- **Decision**: 實測 AdSense 不需要 `'unsafe-inline'`（見 R10），`script-src` 維持不含它；邊緣注入的固定內聯 script 以 sha256 個別放行。若日後某種素材證實非 `'unsafe-inline'` 不可，依下方理由選擇做法，並在 `_headers` 註解記錄
 ```
 
 `- **Rationale**:` 那行保留不動。
@@ -1076,13 +1312,14 @@ R8 裡的 blockquote（三行，開頭 `> 此決策已於 2026-08-04 被`）換�
 
 ```markdown
   > `script-src` 曾為 Google AdSense 加回 `'unsafe-inline'`（`docs/specs/monetization.md`
-  > R10、D5），實測真正的內聯來源是 Cloudflare JS Detections，關閉後已收回，
-  > 「內聯 script 會被 CSP 擋掉」再度成立。
+  > R10、D5），實測真正的內聯來源是 Cloudflare JS Detections 與 Google 代碼閘道。
+  > 前者已關閉，後者的兩段固定內容以 sha256 放行，`'unsafe-inline'` 已收回，
+  > 本站自己寫的內聯 script 會被 CSP 擋掉這件事再度成立。
 ```
 
 Step 4: seo-perfection.md 已知未解表格
 
-刪掉 `| Cloudflare JS Detections | **站主決定不處理（2026-07-23）** | ...` 整列（已不是未解）。
+刪掉 `| Cloudflare JS Detections | **站主決定不處理（2026-07-23）** | ...` 整列（JS Detections 已關閉，不是未解；HTML 沒有 ETag 這件事改記在「Cloudflare 機器人設定」第 2 點與 `docs/SEO_TODO.md` C 區）。
 
 Step 5: seo-perfection.md 機器人設定第 2 點
 
@@ -1091,12 +1328,15 @@ Step 5: seo-perfection.md 機器人設定第 2 點
 ```markdown
 **2. JavaScript Detections 已以 API 關閉（2026-12-06）。** Bot Fight 關閉後，
 `安全性 → 設定 → 機器人流量` 只顯示「JS 偵測: 開啟」而沒有可操作的控制項，舊的
-`/security/bots` 網址也會導回同一頁，唯一的開關是 API：
-`PATCH /zones/{zone_id}/bot_management` 帶 `{"enable_js": false}`（token 權限
-`Zone → Bot Management → Edit`）。它開著時的代價：注入的 inline script 每次請求內容都不同、
-無法用 CSP hash 放行，逼得 `script-src` 帶 `'unsafe-inline'`；Lighthouse Best Practices 92；
-它在邊緣改寫 HTML body，**HTML 沒有 ETag**（與 `astro-blog-6fk.pages.dev` 對照確認）。
-關閉後 `verify-headers` 的 ETag 檢查是一般檢查，ETag 消失會 FAIL，那時先查它是否又被開啟。
+`/security/bots` 網址也會導回同一頁，唯一的開關是 API：先 `GET /zones/{zone_id}/bot_management`，
+把回來的 `result` 去掉唯讀的 `using_latest_model`、`enable_js` 改成 false，整份 `PUT` 回去，
+再 GET 一次逐欄比對（token 權限 `Zone → Bot Management → Edit`；`PATCH` 對 API token 一律回
+10405）。它開著時的代價：注入的 inline script 每次請求內容都不同、無法用 CSP hash 放行，
+逼得 `script-src` 帶 `'unsafe-inline'`；Lighthouse Best Practices 92。
+**HTML 仍然沒有 ETag。** 2026-07-23 與 `astro-blog-6fk.pages.dev` 對照時，拿掉 ETag 的是
+JS Detections 的 HTML 改寫；關掉它之後 ETag 沒有回來，與 pages.dev 的差異剩兩處邊緣注入：
+Google 代碼閘道的兩段內聯 script，與 `/.webmcp/bridge.js` 的 script 標籤，哪一處造成的
+沒有拆開驗過。效益小（見 `docs/SEO_TODO.md` C 區），`verify-headers` 維持「已知例外」。
 ```
 
 同檔「## 非目標」裡的這三行：
@@ -1110,9 +1350,10 @@ Step 5: seo-perfection.md 機器人設定第 2 點
 換成：
 
 ```markdown
-- 不主動引入第三方 JS（自建分析、RUM、字型 CDN 一律不做）。唯一的例外不是我們
-  加的：Cloudflare 在邊緣注入的 Web Analytics beacon，已在 CSP 列為具名來源（見 R8）。
-  JS Detections 也曾由邊緣注入，已關閉（見「Cloudflare 機器人設定」第 2 點）
+- 不主動引入第三方 JS（自建分析、RUM、字型 CDN 一律不做）。例外都不是我們加的：
+  Cloudflare 在邊緣注入的 Web Analytics beacon（CSP 具名來源，見 R8）與 Google 代碼閘道的
+  兩段內聯 script（CSP 以 sha256 放行）。JS Detections 也曾由邊緣注入，已關閉（見
+  「Cloudflare 機器人設定」第 2 點）
 ```
 
 Step 5b: SEO_TODO.md 的 ETag 條目
@@ -1120,11 +1361,15 @@ Step 5b: SEO_TODO.md 的 ETag 條目
 `docs/SEO_TODO.md`「## C. 已評估後決定不做／接受現況」裡 `- [x] **HTML 沒有 ETag / Last-Modified**（正式站，2026-07-23）。已評估，接受現況。` 這一整條（到「不計入失敗，狀況若改變仍看得出來。」為止，含中間的量測表格）換成：
 
 ```markdown
-- [x] **HTML 沒有 ETag / Last-Modified**（正式站）：已解。根因是 Cloudflare JS Detections
-      在邊緣改寫 HTML（注入 `__CF$cv$params`），Cloudflare 因此丟棄 Pages 送出的 ETag；
-      與 `*.pages.dev` 對照可確診（同一份部署，正式網域無 ETag、pages.dev 有）。
-      2026-12-06 以 API 關閉 JS Detections 後 ETag 回來，`verify-headers.mjs` 的這項
-      檢查改為一般檢查。
+- [x] **HTML 沒有 ETag / Last-Modified**（正式站）。已評估，接受現況。
+      根因不是快取設定，是**邊緣改寫 HTML**：回應內容與來源不同，Cloudflare 就丟棄
+      Pages 送出的 ETag，與 `*.pages.dev` 對照可確診（同一份部署，正式網域無 ETag、
+      pages.dev 有）。2026-07-23 量測時的改寫者是 JS Detections（注入 `__CF$cv$params`）；
+      2026-12-06 以 API 關掉它之後 ETag 仍沒有回來，與 pages.dev 的差異剩 Google 代碼閘道
+      的兩段內聯 script 與 `/.webmcp/bridge.js` 的 script 標籤，哪一處造成的沒有拆開驗過。
+      效益很小，所以不追：HTML 已有 `max-age=600`，10 分鐘內不會重新驗證；真的驗證時
+      304 相對於 brotli 壓縮後的 200 只省約 9.5 KB（實測：wire 9484 B、304 為 0 B）。
+      `verify-headers.mjs` 保留這項檢查但標記為「已知例外」、不計入失敗。
 ```
 
 這一步讓 Task 8 動到第 5 個檔案，Files 清單已列入。
@@ -1139,6 +1384,10 @@ Step 6: CLAUDE.md Build constraints
   `Nav.astro`'s and CSP will block them in production — not in CI, since `astro preview` doesn't apply
   `_headers`. AdSense does not need `'unsafe-inline'`; the inline script that once forced it was
   Cloudflare JS Detections, now disabled at the zone via API (see `docs/specs/monetization.md` R10/D5).
+  The two `sha256-…` sources in `script-src` allow the two inline snippets Cloudflare's Google tag
+  gateway injects at the edge (browser UAs only). They live in `INLINE_SCRIPT_HASHES`
+  (`scripts/lib/csp.mjs`); `verify:headers` re-hashes them daily with a browser UA and fails when
+  Google changes the snippet — update both `_headers` and that constant then.
 ```
 
 Step 7: CLAUDE.md 的 npm test 說明
@@ -1148,7 +1397,7 @@ Step 7: CLAUDE.md 的 npm test 說明
 ```
                     # post-frontmatter.mjs pre-commit 的分類／封面檢查 +
                     # llms-article.mjs 線上驗證取受測文章 +
-                    # csp.mjs CSP 期望值與 _headers 一致性 +
+                    # csp.mjs CSP 期望值與 _headers 一致性、內聯 script hash +
                     # robots-cache.mjs robots.txt 快取未過期與漂移的分類 +
 ```
 
@@ -1181,5 +1430,5 @@ git commit -m "docs: CSP 與 JS Detections 現況同步到 spec 與 agent 指南
 ## 收尾（主對話，不屬於任何 task）
 
 - 開 PR，body 以 `Closes #72`、`Closes #37` 關掉完整修完的兩張；#64、#47、#70、#74 只修了部分，PR body 列出修了哪幾條，合併後在各 issue 勾掉對應項並留言。
-- 合併部署後跑 `npm run verify:headers` 與 `npm run verify:robots`，確認 CSP 那條轉 PASS。
-- vault `tool-gotchas.md` 的 JS Detections 條目補一句：frankchen.tw 已於 2026-12-06 用 API 關閉。
+- 合併部署後跑 `npm run verify:headers` 與 `npm run verify:robots`，確認 CSP 與「內聯 script 與 CSP 放行的 hash 一致」兩項轉 PASS；再用 Chrome 開一篇文章頁，確認 console 沒有 `script-src` 違規、`window.google_tag_manager` 存在且有 GA4 collect 請求送出。
+- 在 #75 留言：zone 上 `/.webmcp/bridge.js` 已由 Cloudflare 預設注入（`data-packs="c2pa,mcp-server-client"`），站主沒有主動開；它預設會帶 session credentials 探測同源 `/mcp`。
