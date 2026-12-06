@@ -52,7 +52,7 @@ Done when: `node --test scripts/lib/vault-post.test.mjs` 全綠，且 `mapCatego
 
 Step 1: 寫失敗的測試
 
-把 `scripts/lib/vault-post.test.mjs` 第 16–37 行（四個 `mapCategory` 測試：中英文寫法、大小寫、硬體維護、科技新聞）整段換成：
+把 `scripts/lib/vault-post.test.mjs` 開頭四個 `mapCategory` 測試（標題分別是「同一概念的中英文寫法映射到同一個 slug」「大小寫與前後空白不影響比對」「硬體維護對應到 hardware」「科技新聞與 tech-news 都對應到 tech-news」）整段換成下面三個；「認不得的值與非字串一律回 null」那個測試保留：
 
 ```js
 test('mapCategory：vault 名稱與 slug 都映射到同一個 slug', () => {
@@ -148,7 +148,7 @@ Review: deep
 
 Files:
 - Modify: `src/content.config.ts`（`category: z.enum(...)`）
-- Modify: 14 篇 `src/content/posts/<slug>/index.md` 的 `category:` 行（清單見 Step 2；同一種一行機械改動，不受 5 檔門檻限制，因為 enum 與資料必須在同一個 commit 一起改，否則 build 會壞）
+- 另改 14 篇文章 index.md 的 category 行（完整路徑清單見 Step 2；同一種一行機械改動，不受 5 檔門檻限制，因為 enum 與資料必須在同一個 commit 一起改，否則 build 會壞）
 
 Interfaces:
 - Consumes: 無
@@ -158,7 +158,7 @@ Done when: `npm run check:posts` 綠、`npx astro sync` 無錯，且 `rg -n '^ca
 
 Step 1: 改 enum
 
-`src/content.config.ts` 第 13 行：
+`src/content.config.ts` 的 posts schema 中：
 
 ```ts
         category: z.enum(['n8n', 'flutter', 'devops', 'raspberry-pi', 'tools', 'hardware', 'tech-news']),
@@ -196,7 +196,7 @@ Step 2: 改文章 frontmatter
 
 維持 `"tools"` 不動：`hinet-github-slow-cloudflare-warp`、`obs-recording-file-too-large`、`samsung-wallet-nfc-access-card-function-unlocked-supported-devices-and-complete-setup-guide`、`threads-data-export-tutorial`、`test-markdown-rendering`。
 
-先確認原值引號格式：`rg -n '^category:' src/content/posts/<slug>/index.md`，照原本的引號樣式改。
+這 14 篇的原值都是雙引號寫法（`category: "tools"` 這種），新值照樣用雙引號。
 
 Step 3: 驗證
 
@@ -471,10 +471,10 @@ git commit -m "refactor(category): 舊分類頁 301 轉址並更新列舉分類�
 vault 路徑：`~/obsidian-vault/`（symlink，實體為 `/Volumes/Data_1T/Obsidian/frank-second-brain`）。vault 由自動備份 commit，本 task 不在 vault 做 git 操作。
 
 Files:
-- Modify: `~/obsidian-vault/.claude/skills/frontmatter/references/full-spec.md`（第 276 行附近 `category` 說明）
-- Modify: `~/obsidian-vault/.claude/skills/frontmatter/SKILL.md`（tutorial 範例的 `category:` 行）
-- Modify: `~/obsidian-vault/.claude/commands/update-tutorial-frontmatter.md`（`category` 判斷規則）
-- Modify: `~/obsidian-vault/30-Areas/社群經營/多平台發布策略.md`（frontmatter 範例的 `category:` 註解）
+- Modify: `/Volumes/Data_1T/Obsidian/frank-second-brain/.claude/skills/frontmatter/references/full-spec.md`（tutorial 欄位說明中的 `category` 條目）
+- Modify: `/Volumes/Data_1T/Obsidian/frank-second-brain/.claude/skills/frontmatter/SKILL.md`（tutorial 範例的 category 行）
+- Modify: `/Volumes/Data_1T/Obsidian/frank-second-brain/.claude/commands/update-tutorial-frontmatter.md`（「欄位對應規則」的 category 判斷）
+- Modify: `/Volumes/Data_1T/Obsidian/frank-second-brain/30-Areas/社群經營/多平台發布策略.md`（frontmatter 範例的 category 註解）
 
 Interfaces:
 - Consumes: Global Constraints 的 vault 名稱
@@ -544,7 +544,7 @@ Review: deep
 每個檔只改 frontmatter 的 `category:` 那一行，值不加引號（照 vault 慣例），其他欄位（含 `updated`）不動。路徑皆相對於 `~/obsidian-vault/`。`n8n` 分類的筆記不動。
 
 Files:
-- Modify: 下列 39 個 vault 筆記的 `category:` 行（同一種一行機械改動，不受 5 檔門檻限制）
+- Modify: 39 個 vault 教學筆記的 category 行，完整清單見 Step 1–4（路徑相對於 /Volumes/Data_1T/Obsidian/frank-second-brain/；同一種一行機械改動，不受 5 檔門檻限制）
 
 Interfaces:
 - Consumes: Task 1 的 `mapCategory`（驗證用）
