@@ -85,18 +85,17 @@ export const OG_FALLBACK = {
 // 那個分支實務上取不到，但取不到的分支散在三處仍然是三處要一起改）。
 const CATEGORY_BADGE_LABEL: Record<string, string> = {
   'n8n': 'n8n',
-  'flutter': 'Flutter',
+  'ai': 'AI',
   'devops': 'DevOps',
-  'raspberry-pi': 'Raspberry Pi',
-  'tools': '工具',
+  'flutter': 'Flutter',
   'hardware': '硬體',
-  'tech-news': '科技新聞',
+  'tools': '工具',
 };
 
 /**
- * 短標籤（'DevOps'、'Raspberry Pi'）。
+ * 短標籤（'DevOps'、'AI'）。
  *
- * 與下方的 categoryLabel()（口語名稱，'架站部署'、'樹莓派'）是兩套不同的顯示名稱，
+ * 與下方的 categoryLabel()（口語名稱，'架站與伺服器'、'AI 實戰'）是兩套不同的顯示名稱，
  * 刻意分開、勿合併：這一套的字元集有預建 subset 字型撐著（scripts/subset-fonts.mjs 的
  * CATEGORY_LABELS），合併會讓 OG 圖缺字。
  */
@@ -108,12 +107,11 @@ export function categoryBadgeLabel(slug: string): string {
 // 注意：短標籤（上方 categoryBadgeLabel）是另一套，理由見該函式註解。
 export const CATEGORIES = [
   { slug: 'n8n', label: 'n8n 自動化' },
-  { slug: 'devops', label: '架站部署' },
+  { slug: 'ai', label: 'AI 實戰' },
+  { slug: 'devops', label: '架站與伺服器' },
   { slug: 'flutter', label: 'Flutter' },
-  { slug: 'tools', label: '工具' },
-  { slug: 'raspberry-pi', label: '樹莓派' },
-  { slug: 'hardware', label: '硬體維護' },
-  { slug: 'tech-news', label: '科技新聞' },
+  { slug: 'hardware', label: '硬體與嵌入式' },
+  { slug: 'tools', label: '效率工具' },
 ] as const;
 
 const CATEGORY_DISPLAY: Record<string, string> = Object.fromEntries(
@@ -317,7 +315,7 @@ export const HEADER_NAV = [
     children: [
       { href: '/category/n8n/', label: 'n8n 相關文章' },
       { href: '/category/flutter/', label: 'Flutter 開發' },
-      { href: '/category/raspberry-pi/', label: 'Raspberry Pi' },
+      { href: '/category/ai/', label: 'AI 實戰' },
     ],
   },
   { href: '/contact-frank/', label: '聯絡我' },
@@ -346,7 +344,7 @@ export const FOOTER_COLS = [
     { href: `/tag/${encodeURIComponent(tagSlug('模板'))}/`, label: 'n8n 模板' },
     { href: '/category/devops/', label: 'WordPress 架站' },
     { href: '/category/flutter/', label: 'App 應用開發' },
-    { href: '/category/tech-news/', label: '科技新聞' },
+    { href: '/category/ai/', label: 'AI 實戰' },
     { href: 'https://medical-news.frankchen.tw/', label: 'Frank 的醫材週報' },
   ],
   [

@@ -2,7 +2,7 @@
 domain: site-pages
 status: active
 created: 2026-06-26
-last_modified: 2026-07-02
+last_modified: 2026-12-06
 ---
 
 # Site Pages
@@ -61,7 +61,7 @@ last_modified: 2026-07-02
 
 ### R14: Header 站台識別與收合行為
 - **Level**: MUST
-- **Description**: Header 顯示圓形頭像、站台標題（連 `/`）與副標，桌機右側為水平 nav（首頁／關於我／n8n 相關資源／文章／聯絡我）；頁面捲離頂部後 header 收合成精簡 sticky bar（小 logo＋nav、隱藏副標）。文章項提供下拉，列固定 3 個分類連結（n8n 相關文章→`/category/n8n/`、Flutter 開發→`/category/flutter/`、Raspberry Pi→`/category/raspberry-pi/`），父項連 `/articles/`。手機收成漢堡，文章分類為子項。
+- **Description**: Header 顯示圓形頭像、站台標題（連 `/`）與副標，桌機右側為水平 nav（首頁／關於我／n8n 相關資源／文章／聯絡我）；頁面捲離頂部後 header 收合成精簡 sticky bar（小 logo＋nav、隱藏副標）。文章項提供下拉，列固定 3 個分類連結（n8n 相關文章→`/category/n8n/`、Flutter 開發→`/category/flutter/`、AI 實戰→`/category/ai/`），父項連 `/articles/`。手機收成漢堡，文章分類為子項。
 
 ### R15: Footer 站台資訊
 - **Level**: MUST
@@ -258,7 +258,7 @@ last_modified: 2026-07-02
 - **Date**: 2026-06-28
 
 ### D13: 文章下拉採 3 項策展清單
-- **Decision**: 文章下拉固定列 3 項（n8n 相關文章／Flutter 開發／Raspberry Pi），與 `CATEGORIES` 顯示名解耦
+- **Decision**: 文章下拉固定列 3 項（n8n 相關文章／Flutter 開發／AI 實戰），與 `CATEGORIES` 顯示名解耦
 - **Rationale**: 使用者要求照原圖，下拉文字為策展標籤、非自動由分類顯示名產生
 - **Date**: 2026-06-28
 
