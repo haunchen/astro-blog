@@ -293,9 +293,10 @@ chain、redirect chain 則是「爬 localhost 但 canonical/sitemap 指向正式
   `vite.build.assetsInlineLimit: 0` 讓這些 script 一律外部化，全站 104 頁 inline
   script 歸零，`script-src` 得以鎖到 `'self'`。**代價：此後不能再寫 `is:inline`
   的 `<script>`，會被 CSP 擋掉。**
-  > 此決策已於 2026-08-04 被 `docs/specs/monetization.md` D5 部分推翻：為了
-  > Google AdSense，`script-src` 又加回了 `'unsafe-inline'`，「內聯 script 會被
-  > CSP 擋掉」這句不再成立。本節維持原樣作為歷史紀錄，不回頭改寫。
+  > `script-src` 曾為 Google AdSense 加回 `'unsafe-inline'`（`docs/specs/monetization.md`
+  > R10、D5），實測真正的內聯來源是 Cloudflare JS Detections 與 Google 代碼閘道。
+  > 前者已關閉，後者的兩段固定內容以 sha256 放行，`'unsafe-inline'` 已收回，
+  > 本站自己寫的內聯 script 會被 CSP 擋掉這件事再度成立。
 - **Decision（style-src 保留 'unsafe-inline'）**: View Transitions 逐頁產生內容不同的
   `view-transition-name` 樣式，無法外部化也無法預先算 hash。刻意不動
   `build.inlineStylesheets`——強制外部化並不會讓 style-src 變嚴，只會多出
@@ -313,7 +314,6 @@ chain、redirect chain 則是「爬 localhost 但 canonical/sitemap 指向正式
 | GSC sitemap 提交 | 站主已提交（2026-07-23） | — |
 | X / Twitter handle | 已提供 `@frankchen_tw`（2026-07-23） | — |
 | squirrelscan 雲端帳號 | 站主決定不開（2026-07-23） | 以本地 report 的 SEO/Perf/Security/Agents 四項在正式站的實測值當驗收基準 |
-| Cloudflare JS Detections | **站主決定不處理（2026-07-23）** | 唯一修法是 API（dashboard 在 Bot Fight 關閉後不提供開關），評估後認為不值得為此建 API token。代價已知並接受：CSP 持續違規、Lighthouse Best Practices 92、HTML 無 ETag（無法走 304）。詳見下方「Cloudflare 機器人設定」 |
 | GA4（`/ql0n/`，176 KB） | 站主決定保留資料連續性（2026-07-23） | 首頁最大單一資源，Cloudflare 邊緣注入、repo 內零痕跡；詳見 R5 |
 | 未雜湊檔名的靜態圖片 | 已開 issue #35 | zone 的瀏覽器 TTL 已改為採用原點 TTL，現況與 `_headers` 一致；但該修正是 dashboard 設定、不在版控裡 |
 | 外部死連結 3 條 | 需站主決定替換或移除 | 見 SEO_TODO.md |
@@ -327,16 +327,17 @@ zone 上有三層互相影響的機器人設定，dashboard 的呈現方式會�
 ——日檢的 squirrelscan 因此 `Audited 0 pages`，從加進 CI 到 2026-07-23 首次實跑之間
 從未產生過任何資料。關閉後同一條稽核量到 48 頁。
 
-**2. JavaScript Detections 仍開啟且關不掉。** Bot Fight 關閉後，`安全性 → 設定 → 機器人流量`
-只顯示「JS 偵測: 開啟」而沒有可操作的控制項，舊的 `/security/bots` 網址也會導回同一頁。
-它注入的 inline script 每次請求內容都不同（含 per-request token），無法用 CSP hash 放行。
-代價：CSP `script-src 'self'` 持續違規、Lighthouse Best Practices 92、**HTML 沒有 ETag**
-（它在邊緣改寫 HTML body，原本的 entity tag 不再對應）。已與 `astro-blog-6fk.pages.dev`
-對照確認 ETag 是被它拿掉的。唯一修法是 API：
-`PATCH /zones/{zone_id}/bot_management` 帶 `{"enable_js": false}`，需自行建立
-`Zone → Bot Management → Edit` 權限的 token。**站主評估後決定不處理**（2026-07-23）
-——代價已知並接受，不是遺漏。若日後要拿回 Best Practices 100 或 HTML 的 304，
-這是唯一的路。
+**2. JavaScript Detections 已以 API 關閉（2026-12-06）。** Bot Fight 關閉後，
+`安全性 → 設定 → 機器人流量` 只顯示「JS 偵測: 開啟」而沒有可操作的控制項，舊的
+`/security/bots` 網址也會導回同一頁，唯一的開關是 API：先 `GET /zones/{zone_id}/bot_management`，
+把回來的 `result` 去掉唯讀的 `using_latest_model`、`enable_js` 改成 false，整份 `PUT` 回去，
+再 GET 一次逐欄比對（token 權限 `Zone → Bot Management → Edit`；`PATCH` 對 API token 一律回
+10405）。它開著時的代價：注入的 inline script 每次請求內容都不同、無法用 CSP hash 放行，
+逼得 `script-src` 帶 `'unsafe-inline'`；Lighthouse Best Practices 92。
+**HTML 仍然沒有 ETag。** 2026-07-23 與 `astro-blog-6fk.pages.dev` 對照時，拿掉 ETag 的是
+JS Detections 的 HTML 改寫；關掉它之後 ETag 沒有回來，與 pages.dev 的差異剩兩處邊緣注入：
+Google 代碼閘道的兩段內聯 script，與 `/.webmcp/bridge.js` 的 script 標籤，哪一處造成的
+沒有拆開驗過。效益小（見 `docs/SEO_TODO.md` C 區），`verify-headers` 維持「已知例外」。
 
 **3.「設定 AI 機器人政策」的三個下拉在 2026-09-15 前形同虛設。** 這是最容易踩的一個。
 搜尋／代理／訓練看起來是三個獨立選項，實際上在該日之前它們只是去翻動舊版那顆
@@ -367,7 +368,8 @@ zone 設定不在版控裡。兩份目前刻意不同（交集只有 CCBot 與 B
 
 - 不做站內搜尋（連帶不做 WebSite SearchAction）
 - 不做多語系（hreflang 僅自我宣告）
-- 不主動引入第三方 JS（自建分析、RUM、字型 CDN 一律不做）。唯一的例外不是我們
-  加的：Cloudflare 在邊緣注入 Web Analytics 的 beacon 與 Bot Fight 模式的 JS
-  Detections，前者已在 CSP 列為具名來源（見 R8）
+- 不主動引入第三方 JS（自建分析、RUM、字型 CDN 一律不做）。例外都不是我們加的：
+  Cloudflare 在邊緣注入的 Web Analytics beacon（CSP 具名來源，見 R8）與 Google 代碼閘道的
+  兩段內聯 script（CSP 以 sha256 放行）。JS Detections 也曾由邊緣注入，已關閉（見
+  「Cloudflare 機器人設定」第 2 點）
 - 不改寫文章正文（僅 frontmatter description 與 a11y 相關的 markdown 渲染）

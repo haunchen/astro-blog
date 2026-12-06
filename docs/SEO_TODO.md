@@ -89,23 +89,15 @@ D 是技術上待決但已開 issue 追蹤。
 
 ## C. 已評估後決定不做／接受現況
 
-- [x] **HTML 沒有 ETag / Last-Modified**（正式站，2026-07-23）。已評估，接受現況。
-      根因不是快取設定，是**邊緣改寫 HTML**：Bot Fight 模式的 JS Detections 會把
-      `__CF$cv$params` 那段注入 HTML，回應內容與來源不同，Cloudflare 因此丟棄
-      Pages 送出的 ETag。同一份部署、三種路徑的量測：
-
-      | 來源 | 路徑 | 大小 | 含 JSD 注入 | ETag |
-      |---|---|---:|---|---|
-      | frankchen.tw | /about/ | 31998 B | 有 | 無 |
-      | *.pages.dev | /about/ | 31079 B | 無 | 有 |
-      | frankchen.tw | .woff2 | — | 不被改寫 | 有 |
-
-      要修得付出的代價：關掉 Bot Fight 模式（失去全站機器人防護），或加 Cache Rule
-      快取 HTML（部署後可能短暫服務舊內容）。換到的效益很小——HTML 已有
-      `max-age=600`，10 分鐘內不會重新驗證；真的驗證時 304 相對於 brotli 壓縮後的
-      200 只省約 9.5 KB（實測：wire 9484 B、304 為 0 B）。crawl budget 也不是
-      104 頁網站的瓶頸。`verify-headers.mjs` 保留這項檢查但標記為「已知例外」、
-      不計入失敗，狀況若改變仍看得出來。
+- [x] **HTML 沒有 ETag / Last-Modified**（正式站）。已評估，接受現況。
+      根因不是快取設定，是**邊緣改寫 HTML**：回應內容與來源不同，Cloudflare 就丟棄
+      Pages 送出的 ETag，與 `*.pages.dev` 對照可確診（同一份部署，正式網域無 ETag、
+      pages.dev 有）。2026-07-23 量測時的改寫者是 JS Detections（注入 `__CF$cv$params`）；
+      2026-12-06 以 API 關掉它之後 ETag 仍沒有回來，與 pages.dev 的差異剩 Google 代碼閘道
+      的兩段內聯 script 與 `/.webmcp/bridge.js` 的 script 標籤，哪一處造成的沒有拆開驗過。
+      效益很小，所以不追：HTML 已有 `max-age=600`，10 分鐘內不會重新驗證；真的驗證時
+      304 相對於 brotli 壓縮後的 200 只省約 9.5 KB（實測：wire 9484 B、304 為 0 B）。
+      `verify-headers.mjs` 保留這項檢查但標記為「已知例外」、不計入失敗。
 
 - [x] **Cloudflare zone 的 Security Headers transform rule**（2026-07-23）。已處理：
       停用（保留規則本體可還原）。該規則以「設定靜態」覆寫六個標頭，其中四個與
