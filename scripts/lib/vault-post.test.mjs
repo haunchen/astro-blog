@@ -13,27 +13,33 @@ import {
   parsePublishAt,
 } from './vault-post.mjs';
 
-test('mapCategory：同一概念的中英文寫法映射到同一個 slug', () => {
-  assert.equal(mapCategory('工具與應用'), 'tools');
-  assert.equal(mapCategory('tools'), 'tools');
-  assert.equal(mapCategory('架站與部署'), 'devops');
+test('mapCategory：vault 名稱與 slug 都映射到同一個 slug', () => {
+  assert.equal(mapCategory('n8n'), 'n8n');
+  assert.equal(mapCategory('AI 實戰'), 'ai');
+  assert.equal(mapCategory('ai'), 'ai');
+  assert.equal(mapCategory('架站與伺服器'), 'devops');
   assert.equal(mapCategory('devops'), 'devops');
-  assert.equal(mapCategory('Raspberry Pi'), 'raspberry-pi');
-  assert.equal(mapCategory('raspberry-pi'), 'raspberry-pi');
+  assert.equal(mapCategory('Flutter 開發'), 'flutter');
+  assert.equal(mapCategory('flutter'), 'flutter');
+  assert.equal(mapCategory('硬體與嵌入式'), 'hardware');
+  assert.equal(mapCategory('hardware'), 'hardware');
+  assert.equal(mapCategory('效率工具'), 'tools');
+  assert.equal(mapCategory('tools'), 'tools');
 });
 
 test('mapCategory：大小寫與前後空白不影響比對', () => {
   assert.equal(mapCategory('  DevOps  '), 'devops');
-  assert.equal(mapCategory('RASPBERRY PI'), 'raspberry-pi');
+  assert.equal(mapCategory('ai 實戰'), 'ai');
 });
 
-test('mapCategory：硬體維護對應到 hardware', () => {
-  assert.equal(mapCategory('硬體維護'), 'hardware');
-});
-
-test('mapCategory：科技新聞與 tech-news 都對應到 tech-news', () => {
-  assert.equal(mapCategory('科技新聞'), 'tech-news');
-  assert.equal(mapCategory('tech-news'), 'tech-news');
+test('mapCategory：已退場的分類名稱回 null，逼落地前重新歸類', () => {
+  assert.equal(mapCategory('工具與應用'), null);
+  assert.equal(mapCategory('架站與部署'), null);
+  assert.equal(mapCategory('Raspberry Pi'), null);
+  assert.equal(mapCategory('raspberry-pi'), null);
+  assert.equal(mapCategory('硬體維護'), null);
+  assert.equal(mapCategory('科技新聞'), null);
+  assert.equal(mapCategory('tech-news'), null);
 });
 
 test('mapCategory：認不得的值與非字串一律回 null', () => {
@@ -108,7 +114,7 @@ function validData(overrides = {}) {
     slug: 'ups-battery-buying-guide',
     title: 'UPS 電池選購指南',
     description: VALID_DESCRIPTION,
-    category: '硬體維護',
+    category: '硬體與嵌入式',
     cover_image: 'attachments/cover_ups.png',
     created: new Date('2026-03-06T00:00:00Z'),
     updated: new Date('2026-08-16T00:00:00Z'),
