@@ -277,6 +277,11 @@ chain、redirect chain 則是「爬 localhost 但 canonical/sitemap 指向正式
 - **Risk**: 兩個 workflow 的 YAML 語法、`run:` 區塊 shell 語法、分數比對腳本都已
   在本地驗證，但完整的 GitHub Actions 執行環境無法本地模擬。合併後需看第一次
   實跑結果。
+- **判讀線上驗證的前提**：Cloudflare 的快取狀態分 PoP，不是全球一份。本機量到新版或
+  `MISS`，不能推論全球都更新了；日檢也只反映 GitHub runner 當下打到的那個節點。
+  2026-07-23 改 robots.txt 後，相隔 48 秒的兩次日檢一綠一紅，`Age` 從 500 到 3365 都有。
+  `verify-robots` 因此在裸網址不一致時另問來源端，把「邊緣快取未過期」降為 WARN，
+  來源端也不對或副本超過 max-age 仍是 FAIL。
 
 ### R8: 安全標頭
 - **Level**: MUST
