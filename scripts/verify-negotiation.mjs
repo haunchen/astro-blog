@@ -12,6 +12,8 @@
  * 任一項不符即 exit 1。
  */
 
+import { resolveArticleFromLlmsTxt } from './lib/llms-article.mjs';
+
 const ORIGIN = (process.argv[2] ?? 'https://frankchen.tw').replace(/\/$/, '');
 const MD_ACCEPT = { Accept: 'text/markdown' };
 
@@ -33,41 +35,6 @@ function varyIncludesAccept(res) {
     .split(',')
     .map((v) => v.trim().toLowerCase())
     .includes('accept');
-}
-
-/**
- * 從線上 llms.txt 取一篇真實文章的 md 變體路徑，推回它的 HTML 網址。
- *
- * 為什麼一定要文章頁：S10／S11 明文要求「任一文章頁」，而文章走的是 R1 手寫的
- * markdown 管線（spec D12），與首頁／about／category 這類 R10 建置後轉換管線完全不同的
- * 程式碼路徑。只驗 R10 頁面，文章那條管線協商壞了也測不出來。
- * 為什麼不寫死某個 slug：文章可能改名或下架，寫死遲早 404，屆時看起來像協商壞了，
- * 其實是檢查本身過期。從 llms.txt 取則永遠指向線上站當下真的有宣告的那批文章
- * （做法比照 scripts/verify-headers.mjs 的 resolveMarkdownPath()）。
- *
- * 取「第一個」.md 網址是有前提的：llms.txt 的前段刻意不寫出完整的 .md 範例網址
- * （見 src/pages/llms.txt.ts 該段註解），所以第一個必然落在文章清單裡。日後若在前段
- * 補一個 /index.md 之類的連結，這裡會推出 /index/，本腳本與 verify-headers.mjs 會
- * 同時報「協商壞了」，而站台其實好好的。改 llms.txt 前段時要一併看這兩支。
- */
-async function resolveArticlePath() {
-  let text;
-  try {
-    const res = await fetch(`${ORIGIN}/llms.txt`, { redirect: 'follow' });
-    if (!res.ok) return { error: `llms.txt 請求回應 ${res.status}` };
-    text = await res.text();
-  } catch (err) {
-    return { error: `llms.txt 請求失敗：${err.message}` };
-  }
-  const match = text.match(/https:\/\/[^\s)）]+\.md/);
-  if (!match) return { error: 'llms.txt 未宣告任何 .md 變體網址' };
-  let mdPath;
-  try {
-    mdPath = new URL(match[0]).pathname;
-  } catch {
-    return { error: `llms.txt 宣告的 .md 網址無法解析：${match[0]}` };
-  }
-  return { mdPath, htmlPath: mdPath.replace(/\.md$/, '/') };
 }
 
 /**
@@ -228,7 +195,10 @@ if (nestedPage.path) {
   checks.push({ name: '可從 sitemap 取得深層頁面路徑（供全站範圍檢查使用）', run: async () => nestedPage.error });
 }
 
-const article = await resolveArticlePath();
+// 一定要驗文章頁：S10／S11 明文要求「任一文章頁」，而文章走的是 R1 手寫的 markdown
+// 管線（spec D12），與首頁／about／category 的 R10 建置後轉換管線是不同的程式碼路徑。
+// 只驗 R10 頁面，文章那條管線協商壞了也測不出來。取哪一篇見 lib/llms-article.mjs。
+const article = await resolveArticleFromLlmsTxt(ORIGIN);
 if (article.htmlPath) {
   checks.push(
     { name: `文章頁協商回 markdown（${article.htmlPath}）`, run: checkNegotiated(article.htmlPath, article.htmlPath) },

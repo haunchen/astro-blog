@@ -41,9 +41,10 @@ export const GET: APIRoute = async () => {
     // 刻意不在這裡寫出完整範例網址，有兩個理由：
     // 1. verify-seo 會把 llms.txt 裡所有 https://frankchen.tw/*.md 當成「宣告過的產物」
     //    逐一比對，範例網址會被誤判成一篇不存在的文章而讓檢查失敗。
-    // 2. verify-headers.mjs 與 verify-negotiation.mjs 都取「本檔第一個 .md 網址」當
-    //    受測文章，靠的就是第一個必然落在下方文章清單裡。前段補一個 /index.md 之類的
-    //    連結，那兩支會去打 /index/ 並同時報假紅燈。
+    // 2. scripts/lib/llms-article.mjs 取「本檔第一個 .md 網址」當線上驗證的受測文章
+    //    （verify-headers、verify-negotiation、verify-agent-ua 三支共用），靠的就是第一個
+    //    必然落在下方文章清單裡。前段補一個 /index.md 之類的連結，三支會去打 /index/
+    //    並同時報假紅燈。
     '## 給 AI agent 的 Markdown 版本',
     '',
     '本站每篇文章都有一份原始 Markdown：把文章網址結尾的斜線改成 `.md` 即是。',
