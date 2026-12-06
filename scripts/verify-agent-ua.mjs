@@ -15,6 +15,8 @@
  * 任一項不符即 exit 1。
  */
 
+import { resolveArticleFromLlmsTxt } from './lib/llms-article.mjs';
+
 const ORIGIN = (process.argv[2] ?? 'https://frankchen.tw').replace(/\/$/, '');
 
 /**
@@ -93,39 +95,9 @@ function varyTokens(res) {
     .filter(Boolean);
 }
 
-/**
- * 從線上 llms.txt 取一篇真實文章的 md 變體路徑，推回它的 HTML 網址。
- *
- * 不寫死 slug 的理由與 scripts/verify-negotiation.mjs 的同名函式完全相同：文章可能
- * 改名或下架，寫死遲早 404，屆時看起來像偵測壞了、其實是檢查本身過期。
- *
- * 取「第一個」.md 網址的前提也一樣——llms.txt 前段刻意不寫出完整的 .md 範例網址，
- * 所以第一個必然落在文章清單裡。改 src/pages/llms.txt.ts 前段時要一併看本檔、
- * verify-negotiation.mjs 與 verify-headers.mjs 三支。
- */
-async function resolveArticlePath() {
-  let text;
-  try {
-    const res = await fetch(`${ORIGIN}/llms.txt`, { redirect: 'follow' });
-    if (!res.ok) return { error: `llms.txt 請求回應 ${res.status}` };
-    text = await res.text();
-  } catch (err) {
-    return { error: `llms.txt 請求失敗：${err.message}` };
-  }
-  const match = text.match(/https:\/\/[^\s)）]+\.md/);
-  if (!match) return { error: 'llms.txt 未宣告任何 .md 變體網址' };
-  let mdPath;
-  try {
-    mdPath = new URL(match[0]).pathname;
-  } catch {
-    return { error: `llms.txt 宣告的 .md 網址無法解析：${match[0]}` };
-  }
-  return { mdPath, htmlPath: mdPath.replace(/\.md$/, '/') };
-}
-
 const checks = [];
 
-const article = await resolveArticlePath();
+const article = await resolveArticleFromLlmsTxt(ORIGIN);
 
 if (article.htmlPath) {
   // label 用來區分「同一個 agent 名稱、不同客戶端文法」的測資（同一個 name 會出現多次），

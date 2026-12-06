@@ -18,7 +18,7 @@ no `wrangler.toml` on purpose (a Pages config file would override the dashboard 
 truth for build and runtime settings, which is a bigger change than this one flag).
 
 ```bash
-npm test           # 283 unit tests covering scripts/lib/ (WordPress migration toolchain + markdown
+npm test           # 318 unit tests covering scripts/lib/ (WordPress migration toolchain + markdown
                     # export incl. changelog blockquote + DNS-AID parsing/evaluation +
                     # page-md.mjs page→markdown conversion +
                     # md-path.mjs path mapping + og-image.mjs OG rendering/hashing +
@@ -27,6 +27,10 @@ npm test           # 283 unit tests covering scripts/lib/ (WordPress migration t
                     # indexnow.mjs 該送的判定/網址換算/sitemap lastmod 解析/payload 組裝 +
                     # post-id.mjs 文章路徑→id 推導，astro.config.mjs 與 indexnow.mjs 共用 +
                     # article-blocks.mjs 區塊標題辨識與結構檢查 +
+                    # post-frontmatter.mjs pre-commit 的分類／封面檢查 +
+                    # llms-article.mjs 線上驗證取受測文章 +
+                    # csp.mjs CSP 期望值與 _headers 一致性、內聯 script hash +
+                    # robots-cache.mjs robots.txt 快取未過期與漂移的分類 +
                     # rehype-article-blocks.mjs 風琴與框的 HTML 改寫)
 ```
 
@@ -120,13 +124,15 @@ Per-tag pages are excluded from the sitemap by a `filter` (low index value, dupl
 - `TagBadge.astro` — Renders as `<a>` if href provided, otherwise `<span>`
 
 **Build constraints (do not change casually — each is load-bearing):**
-- `vite.build.assetsInlineLimit: 0` keeps every script external. `script-src` in `public/_headers` is
-  **no longer** `'self'` only — it also carries `'unsafe-inline'` because Google AdSense requires it
-  (see `docs/specs/monetization.md` D5), so raising the limit would not actually break at runtime today;
-  CSP would let an inlined `Nav.astro` script through either way. Keep the setting anyway: it's the
-  discipline that lets any future CSP tightening (or a per-path middleware override, also discussed in
-  D5) start from "every script is already external" instead of first having to find and re-externalize
-  whatever crept in.
+- `vite.build.assetsInlineLimit: 0` keeps every script external, which is what lets `script-src` in
+  `public/_headers` stay free of `'unsafe-inline'`. Raising the limit inlines small scripts like
+  `Nav.astro`'s and CSP will block them in production — not in CI, since `astro preview` doesn't apply
+  `_headers`; `verify:seo` fails when `dist/` holds an executable inline script. AdSense does not need `'unsafe-inline'`; the inline script that once forced it was
+  Cloudflare JS Detections, now disabled at the zone via API (see `docs/specs/monetization.md` R10/D5).
+  The two `sha256-…` sources in `script-src` allow the two inline snippets Cloudflare's Google tag
+  gateway injects at the edge (browser UAs only). They live in `INLINE_SCRIPT_HASHES`
+  (`scripts/lib/csp.mjs`); `verify:headers` re-hashes them daily with a browser UA and fails when
+  Google changes the snippet — update both `_headers` and that constant then.
 - `vite.build.cssCodeSplit: false` merges all CSS into one file — trades ~1.7 KB for 4 fewer round trips
   on the homepage. Revisit only if total CSS grows well beyond its current ~15 KB gzipped.
 - A Shiki transformer rewrites tokyo-night's comment color `#51597D` → `#7A82AB` for WCAG AA contrast.

@@ -3,8 +3,9 @@
 # Git for Windows 內建 bash，Git Bash 環境下這條 shebang 可直接解析。
 #
 # pre-commit：只做秒級檢查，不能跑完整 build（太慢，會拖慢每次 commit）。
-# 只驗證這次要 commit 的文章：frontmatter 必要欄位與文章區塊結構，把漏標籤／
-# 描述長度不合／區塊寫法不合約定擋在 commit 當下，而不是等 CI 或事後才發現。
+# 只驗證這次要 commit 的文章：frontmatter 必要欄位、分類是否在允許清單、封面檔是否
+# 已 add，以及文章區塊結構，把漏標籤／描述長度不合／分類或封面打錯／區塊寫法不合約定
+# 擋在 commit 當下，而不是等 CI 或事後才發現。
 #
 # 啟用方式：npm install 會跑 package.json 的 "prepare" script
 # （git config core.hooksPath .githooks），不需要額外安裝 husky。
@@ -26,12 +27,23 @@ EOF
 # 讀 staged 內容（git show :path）而非工作目錄檔案：commit 的是索引內容，
 # 若只改了工作目錄還沒 add，檢查工作目錄內容會誤判。
 # frontmatter 解析用專案既有依賴 gray-matter，不為此再裝套件。
-node -e '
-const { execFileSync } = require("node:child_process");
-const matter = require("gray-matter");
+node --input-type=module -e '
+import { execFileSync } from "node:child_process";
+import matter from "gray-matter";
+import { checkPostFrontmatter } from "./scripts/lib/post-frontmatter.mjs";
 
 const files = process.argv.slice(1);
 let failed = false;
+
+// 查的是 git 索引而非工作目錄：commit 的是索引內容，封面檔沒 add 進去就等於不存在。
+const stagedExists = (repoPath) => {
+  try {
+    execFileSync("git", ["cat-file", "-e", `:${repoPath}`], { stdio: "ignore" });
+    return true;
+  } catch {
+    return false;
+  }
+};
 
 for (const file of files) {
   let raw;
@@ -52,20 +64,7 @@ for (const file of files) {
     continue;
   }
 
-  const reasons = [];
-  for (const field of ["title", "description", "date", "category"]) {
-    const value = data[field];
-    if (value === undefined || value === null || value === "") {
-      reasons.push(`缺少 ${field}`);
-    }
-  }
-  if (typeof data.description === "string" && data.description !== "") {
-    const len = data.description.length;
-    if (len < 120 || len > 160) {
-      reasons.push(`description 長度為 ${len} 字，須介於 120–160`);
-    }
-  }
-
+  const reasons = checkPostFrontmatter(data, file, stagedExists);
   if (reasons.length > 0) {
     console.error(`[pre-commit] ${file}：${reasons.join("；")}`);
     failed = true;

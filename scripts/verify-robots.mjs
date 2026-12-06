@@ -16,17 +16,20 @@
  *
  * 刻意不加 cache-busting query string：加了就會繞過邊緣快取，量到的是「原始檔
  * 對不對」，而那個 repo 裡就看得到。這支要問的是「爬蟲此刻拿到什麼」，所以必須
- * 用跟爬蟲一樣的裸網址請求。
+ * 用跟爬蟲一樣的裸網址請求。只有在裸網址與 repo 不一致時，才額外用 cache-busting
+ * 問一次來源端，把失敗分成「邊緣快取未過期」（WARN，不讓 job 失敗）與真的漂移
+ * （FAIL），判定規則見 scripts/lib/robots-cache.mjs。
  *
  * 用法：
  *   node scripts/verify-robots.mjs                 # 檢查 https://frankchen.tw
  *   node scripts/verify-robots.mjs <origin>        # 檢查指定來源（例如 preview）
  *
- * 任一項不符即 exit 1。
+ * 任一項 FAIL 即 exit 1；WARN 不影響退出碼。
  */
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { classifyRobotsMismatch, parseMaxAge } from './lib/robots-cache.mjs';
 
 const ORIGIN = (process.argv[2] ?? 'https://frankchen.tw').replace(/\/$/, '');
 const PROJECT_ROOT = path.resolve(fileURLToPath(new URL('.', import.meta.url)), '..');
@@ -55,6 +58,7 @@ const KNOWN_DIRECTIVES = new Set([
 
 const failures = [];
 const notes = [];
+const warnings = [];
 
 console.log(`檢查來源：${ORIGIN}\n`);
 
@@ -116,10 +120,34 @@ if (!existsSync(SOURCE_FILE)) {
   if (normalize(served) === normalize(source)) {
     console.log('[PASS] 線上內容與 repo 的 public/robots.txt 一致');
   } else {
-    failures.push('content-drift');
+    // 不一致時再問一次來源端（cache-busting 的請求會繞過邊緣快取）。
+    let originMatches = false;
+    let originNote;
+    // 'match'：來源端與 repo 一致；'mismatch'：來源端也與 repo 不一致；
+    // 'error'：請求失敗或非 2xx，沒能向來源端確認。
+    let originState;
+    try {
+      const originRes = await fetch(`${ORIGIN}/robots.txt?_verify=${Date.now()}`, { redirect: 'follow' });
+      if (originRes.ok) {
+        originMatches = normalize(await originRes.text()) === normalize(source);
+        originState = originMatches ? 'match' : 'mismatch';
+        originNote = originMatches ? '與 repo 一致' : '也與 repo 不一致';
+      } else {
+        originState = 'error';
+        originNote = `回應 ${originRes.status}`;
+      }
+    } catch (err) {
+      originState = 'error';
+      originNote = `請求失敗：${err.message}`;
+    }
+    const maxAge = parseMaxAge(res.headers.get('cache-control'));
+    const verdict = classifyRobotsMismatch({ originMatches, age, maxAge });
+    if (verdict === 'edge-stale') warnings.push('content-edge-stale');
+    else failures.push(`content-${verdict}`);
+
     const servedLines = normalize(served).split('\n');
     const sourceLines = normalize(source).split('\n');
-    console.log('[FAIL] 線上內容與 repo 的 public/robots.txt 一致');
+    console.log(`${verdict === 'edge-stale' ? '[WARN]' : '[FAIL]'} 線上內容與 repo 的 public/robots.txt 一致`);
     console.log(`       線上 ${servedLines.length} 行 / repo ${sourceLines.length} 行`);
     // 只列前兩處。逐行比對遇到「插入或刪除一行」時，之後每一行都會對不上，
     // 全列出來只是把同一個差異重複五次，反而蓋掉真正的第一處。
@@ -137,16 +165,28 @@ if (!existsSync(SOURCE_FILE)) {
       console.log('       行數不同，第一處差異之後的行都會位移，以第一處為準。');
     }
     console.log(`       快取狀態：cf-cache-status: ${cacheStatus}｜Age: ${age}｜Cache-Control: ${cacheControl}`);
-    if (age > 0) {
+    console.log(`       繞過快取向來源端取：${originNote}`);
+
+    if (verdict === 'edge-stale') {
       console.log(
-        `       Age > 0 代表這是 ${Math.round(age / 60)} 分鐘前就進了邊緣快取的副本。` +
-          '最可能的原因是部署前的舊版還在快取裡——快取項會沿用它「被快取當下」的 TTL，' +
-          '事後調降 public/_headers 的 max-age 救不了已經在裡面的那一份。',
+        `       判定：邊緣快取尚未過期，約 ${maxAge - age} 秒後自然更新，不計入失敗。` +
+          'Cloudflare 的快取分 PoP，這次打到的節點還持有部署前的副本。',
+      );
+    } else if (verdict === 'stale-overdue') {
+      console.log(
+        '       判定：來源端正確，但這份快取副本已超過 max-age（或回應沒有 max-age）仍在供應。' +
+          '快取項沿用它「被快取當下」的 TTL，事後調降 public/_headers 的 max-age 救不了已在裡面的那一份。',
       );
       console.log(
         '       處理方式：Cloudflare Dashboard → Caching → Configuration → ' +
-          'Purge Cache，對 ' + ORIGIN + '/robots.txt 做單一 URL 清除；或等它自然過期。',
+          'Purge Cache，對 ' + ORIGIN + '/robots.txt 做單一 URL 清除。',
       );
+    } else if (originState === 'error') {
+      console.log('       判定：無法向來源端確認（見上一行），先重跑一次再判斷是否漂移。');
+    } else if (originState === 'mismatch') {
+      console.log('       判定：來源端也與 repo 不一致——部署沒生效、被 zone 層改寫，或檔案本身不對。');
+    } else {
+      console.log('       判定：來源端正確，但這份回應不是快取副本（沒有 Age），不一致的原因不在邊緣快取。');
     }
   }
 }
@@ -157,4 +197,4 @@ if (failures.length) {
   console.log(`${failures.length} 項不符。`);
   process.exit(1);
 }
-console.log('全部符合預期。');
+console.log(warnings.length ? `全部符合預期（含 ${warnings.length} 項 WARN，見上方）。` : '全部符合預期。');

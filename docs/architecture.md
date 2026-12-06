@@ -33,7 +33,7 @@ last_modified: 2026-09-19
 
 ## 線上驗證腳本
 
-- 五支線上驗證腳本（皆對執行中的站台發真實請求）：`verify:headers`（標頭與 `_headers` 意圖一致、CSP 逐指令集合比對）／`verify:robots`（語法＋與 repo 逐字一致）／`verify:assets`（頁面引用的 `_astro`/`fonts` 資產實際抓得到）／`verify:dns-aid`（走 DoH 驗 zone 上的 `_index._agents` 記錄，2026-08-03 起）／`verify:negotiation`（Accept 內容協商，12 項，2026-08-03 起，可傳 origin 打本機 wrangler）。另有 `verify:seo`（build 後掃 dist，30 條規則）。CI 的官方 action 一律追大版本 tag（`checkout`／`setup-node`／`upload-artifact` 皆 `@v7`，2026-08-07 由 v4 直升）；同檔的 Lighthouse／squirrelscan 相反、刻意鎖小版本——那兩支是「尺」，版本一飄分數就不可比（據 2026-08-07）。**共通定位：驗的是 repo 管不到的東西**——zone 層規則會覆寫 `_headers`，DNS 記錄根本不在 repo，Pages Functions 則不在 `astro preview` 的執行路徑上
+- 五支線上驗證腳本（皆對執行中的站台發真實請求）：`verify:headers`（標頭與 `_headers` 意圖一致、CSP 逐指令集合比對）／`verify:robots`（語法＋與 repo 逐字一致）／`verify:assets`（頁面引用的 `_astro`/`fonts` 資產實際抓得到）／`verify:dns-aid`（走 DoH 驗 zone 上的 `_index._agents` 記錄，2026-08-03 起）／`verify:negotiation`（Accept 內容協商，12 項，2026-08-03 起，可傳 origin 打本機 wrangler）。另有 `verify:seo`（build 後掃 dist，38 條規則）。CI 的官方 action 一律追大版本 tag（`checkout`／`setup-node`／`upload-artifact` 皆 `@v7`，2026-08-07 由 v4 直升）；同檔的 Lighthouse／squirrelscan 相反、刻意鎖小版本——那兩支是「尺」，版本一飄分數就不可比（據 2026-08-07）。**共通定位：驗的是 repo 管不到的東西**——zone 層規則會覆寫 `_headers`，DNS 記錄根本不在 repo，Pages Functions 則不在 `astro preview` 的執行路徑上
 
 ## 不變量與勿動護欄
 
@@ -42,10 +42,10 @@ last_modified: 2026-09-19
 ### 標頭與快取
 
 - **`/` ＋ `/*/` 兩條規則＝「所有頁面但不含靜態資產」的慣用寫法（2026-08-03 preview＋正式站雙重實測）**：CF 的 splat 是貪心、跨斜線的**完整**比對，`/*/` 因此等同「以 `/` 開頭且以 `/` 結尾」——本站頁面一律帶結尾斜線（`/about/`、`/category/devops/`、`/<slug>/`），靜態資產一律不帶（`/_astro/x.js`、`/fonts/x.woff2`、`/og/x.png`、`/<slug>.md`），兩者剛好切開。首頁**只**吻合 `/`（`/*/` 展開最短是 `//`），要給首頁的值必須寫完整、不能靠與 `/*/` 合併湊出來。同一區塊內重複寫同名標頭的行為 CF 無明文，多值一律單行逗號分隔
-- **改 `_headers` 的 CSP 必同步改 `scripts/verify-headers.mjs` 的 `EXPECTED_CSP_DIRECTIVES`**（據 2026-08-07）。該腳本刻意不從 `_headers` 自動解析——它比對的是「線上實收值 == `_headers` 的意圖」，自動解析會讓兩邊一起錯、驗不到 zone 層覆寫。漏同步的症狀是日檢紅燈＋訊息寫「可能是 zone 層規則注入」，實際注入者是自己。目前無任何 CI 能在 PR 階段抓到這種漂移（見 Open issues）
+- **改 `_headers` 的 CSP 必同步改 `scripts/lib/csp.mjs` 的 `EXPECTED_CSP_DIRECTIVES`**（據 2026-08-07）。期望值刻意不從 `_headers` 自動解析——`verify-headers` 比對的是「線上實收值 == `_headers` 的意圖」，自動解析會讓兩邊一起錯、驗不到 zone 層覆寫。漏同步時，PR 的 `npm test` 會因 `scripts/lib/csp.test.mjs` 比對 `public/_headers` 與期望值而紅，在 PR 階段就抓到，不必等日檢
 - **安全標頭的單一來源＝repo `_headers`**（2026-07-28 確立）。zone 上那條停用中的回應標頭轉換規則 `Security Headers` 已**刪除**，理由與備份內容見決策時間線。日後要改安全標頭只改 `_headers`，改完跑 `npm run verify:headers` 對正式站實測
-- **`script-src` 已含 `'unsafe-inline'`（2026-08-04 起，AdSense）**。舊認知「全站 0 個內聯 script、script-src 鎖到最嚴、加 `is:inline` 會被 CSP 擋掉」**全部失效**——現在 inline script 一律放行，`assetsInlineLimit: 0` 仍該保持但理由變了（是為了讓日後收緊 CSP 能從「本來就全外部化」出發，不是因為現在會被擋）。另掛 `Content-Security-Policy-Report-Only`（不含 `'unsafe-inline'`）當收緊實驗。**改這一區的註解時要整份掃過**：放寬一個指令會讓 `_headers`、`CLAUDE.md`、`AGENTS.md`、`docs/SEO_GUIDE.md` 裡多處絕對化陳述同時變成假話，2026-08-04 那次花了五輪才清乾淨
-- **改 `src/pages/llms.txt.ts` 前段一定要同時看 `verify-headers.mjs` 與 `verify-negotiation.mjs`**：兩支都取「llms.txt 第一個 `.md` 網址」當受測文章，靠的是前段刻意不寫完整範例網址、第一個必然落在文章清單裡。前段補一個 `/index.md` 之類的連結，兩支會同時去打 `/index/` 報假紅燈（站台其實好好的）。三處註解已互相點名（據 2026-08-13）
+- **`script-src` 不含 `'unsafe-inline'`**，以兩個 sha256 放行 Cloudflare Google 代碼閘道在邊緣注入的兩段 GA4 內聯 script（只對瀏覽器 UA 注入）。本站自己寫的 `<script is:inline>`（JSON-LD 除外）會在正式站被 CSP 擋下，CI 的 `astro preview` 不套用 `_headers` 看不出來，所以 `verify-seo` 檢查建置產物沒有可執行的內聯 script。沒有 `Content-Security-Policy-Report-Only`。**改這一區的註解時要整份掃過**：改動一個指令會讓 `_headers`、`CLAUDE.md`、`AGENTS.md`、`docs/SEO_GUIDE.md` 裡多處絕對化陳述同時變成假話，2026-08-04 那次花了五輪才清乾淨
+- **改 `src/pages/llms.txt.ts` 前段一定要同時看 `scripts/lib/llms-article.mjs`**：`verify-headers`、`verify-negotiation`、`verify-agent-ua` 三支都經它取「llms.txt 第一個 `.md` 網址」當受測文章，靠的是前段刻意不寫完整範例網址、第一個必然落在文章清單裡。前段補一個 `/index.md` 之類的連結，三支會同時去打 `/index/` 報假紅燈（站台其實好好的）（據 2026-08-13）
 
 ### 設計系統與元件
 

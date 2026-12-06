@@ -51,13 +51,13 @@ frankchen.tw 的廣告變現：賣家授權宣告（ads.txt）、廣告版位的
 
 ### R10: CSP 放行以實測為準
 - **Level**: MUST
-- **Description**: CSP 的廣告相關放行集合，以 `Content-Security-Policy-Report-Only` 在正式站收集到的真實違規為準，不照抄聯播網文件的建議清單。最終放行了什麼、為什麼、代價是什麼，記錄於 `public/_headers` 註解。
+- **Description**: CSP 的廣告相關放行集合，以正式站實際收集到的 CSP 違規為準，不照抄聯播網文件的建議清單。最終放行了什麼、為什麼、代價是什麼，記錄於 `public/_headers` 註解。
 - **首輪實測**（2026-08-04，正式站文章頁 console，分兩次）：
   - 補進一個文件清單沒有的來源——`fundingchoicesmessages.google.com`（Google Privacy & Messaging，AdSense 載入後自行拉取），放行於 `script-src`／`connect-src`／`frame-src` 三處。它當時是被 enforcing 擋掉的（訊息結尾 `The action has been blocked`），除了功能受影響，被擋的資源會產生 console error 而扣 Best Practices
   - **判準修正**：第一次只補 `script-src`，理由是「`connect-src` 還沒出現違規，依本條以實測為準就不先加」——那是誤用。腳本一載入成功，它的三個子模組（`ad_blocking_detection`、`web_iab_tcf_v2_signal`、`cookie_refresh`）立刻對 `/el/` 端點回報，全被 `connect-src` 擋下並不斷重試，一次瀏覽刷出十幾則 console error。**本條的「以實測為準」管的是網域清單本身（哪些網域要放行），不是同一個已證實需要的網域每個 directive 都要各等一次實測**。一個第三方要載腳本就幾乎必然要發請求，會顯示 UI 的就必然要 iframe
   - Report-Only 的兩則 inline 違規，來源**全部**是 Cloudflare JS Detections 的 per-request 腳本（同頁連抓兩次皆 921 bytes 但 sha256 不同，坐實無法用 hash 放行）；**AdSense 一則內聯違規都沒有**
-  - 因此「`'unsafe-inline'` 收不回來」目前成立，但卡點不是 AdSense 而是 JSD。關掉 JS Detections（API `PATCH /zones/<id>/bot_management` 帶 `{"enable_js": false}`）即可立刻收回這條讓步
-  - 這是三次抽查的第一次，尚未結案
+  - 卡點不是 AdSense 而是 JSD。2026-12-06 以 API（`PUT /zones/<id>/bot_management`，body 帶完整設定、`enable_js` 改為 false）關閉 JS Detections 後，在嚴格版 CSP（Report-Only）下抽查兩篇文章頁：AdSense 零 `script-src` 違規，唯一的內聯違規是 Cloudflare Google 代碼閘道注入的兩段 GA4 script。那兩段內容固定，改以 sha256 放行，enforcing CSP 收回 `'unsafe-inline'`、Report-Only 移除；`verify-headers` 每天以瀏覽器 UA 重算 hash 比對
+  - 原訂的三次、間隔一週抽查（`docs/plans/2026-08-04-adsense-placement.md` 檔尾）沒有跑完就收回。風險：沒抽到的廣告素材若用內聯腳本，會被 CSP 擋下、版位空白，不會報錯。看到某版位長期空白、console 有來源為 AdSense 的 `script-src` inline 違規時，revert 收回的那個 commit 即可
 
 ### R11: 隱私揭露
 - **Level**: MUST
@@ -140,8 +140,8 @@ frankchen.tw 的廣告變現：賣家授權宣告（ads.txt）、廣告版位的
 - **Rationale**: 環境旗標可以讓門檻一分不動，但 CI 綠燈就不再代表讀者實際體驗，等於用假訊號換數字
 - **Date**: 2026-08-04
 
-### D5: 接受 `script-src` 放寬
-- **Decision**: 若實測證實 AdSense 非 `'unsafe-inline'` 不可，全站統一放寬並在 `_headers` 註解記錄
+### D5: `script-src` 不放寬
+- **Decision**: 實測 AdSense 不需要 `'unsafe-inline'`（見 R10），`script-src` 維持不含它；邊緣注入的固定內聯 script 以 sha256 個別放行。若日後某種素材證實非 `'unsafe-inline'` 不可，依下方理由選擇做法，並在 `_headers` 註解記錄
 - **Rationale**: nonce 需 per-request 產生，本站 HTML 是靜態資產、只能在 middleware 逐請求改寫，等於毀掉邊緣快取，且 AdSense 動態注入的 script 不會帶我們的 nonce；`'strict-dynamic'` 同樣需要 nonce 或 hash 當信任根。逐路徑分設寬嚴在 `_headers` 內不可行——文章頁 `/<slug>/` 在其萬用字元下與 `/about/` 無法區分，且 Cloudflare 對同名標頭是合併不是覆蓋，兩份 CSP 並存時取交集，廣告一樣被擋。改由 `functions/_middleware.js`（已對每個頁面請求執行、已在做標頭層操作）逐路徑覆寫尚未評估，是未來可收斂的方向，不是已排除的選項
 - **Date**: 2026-08-04
 
@@ -170,7 +170,7 @@ frankchen.tw 的廣告變現：賣家授權宣告（ads.txt）、廣告版位的
 以下五項在合併前做不完——AdSense 只在通過審核的正式網域投放，本機與 Pages preview 一律是 no-fill。
 驗收條件與判讀方式寫在 `docs/plans/2026-08-04-adsense-placement.md` 的「上線後才做得完的收尾」。
 
-1. CSP 最小放行集（R10）：**第一次抽查已完成**（2026-08-04，見 R10 的首輪實測），補進 `fundingchoicesmessages.google.com`、確認 `'unsafe-inline'` 的卡點是 JSD 而非 AdSense。還差兩次抽查（間隔至少 1 週、涵蓋 2 種素材類型）才能結案
+1. CSP 最小放行集（R10）：2026-12-06 關閉 JS Detections、以 sha256 放行閘道的兩段 GA4 script 後收回 `'unsafe-inline'`，原訂三次抽查未跑完，風險與回退方式見 R10
 2. Best Practices 收緊（R9）：第一輪 CI 跑完後，文章頁若穩定高於 75 就該把門檻收回來
 3. 文末版位實際高度（R6）：`min-height: 280px` 是估計值，只保證地板不保證天花板
 4. COOP 對廣告點擊的影響：`Cross-Origin-Opener-Policy: same-origin` 會切斷新開分頁與本站 window 的連結，而廣告點擊一律開新分頁，這個組合沒有人評估過
