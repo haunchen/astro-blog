@@ -65,8 +65,8 @@ Astro v5 blog with Tailwind CSS v4, TypeScript strict mode, deployed to Cloudfla
 
 **Content Collections:** Single "posts" collection (`src/content/posts/`), Markdown via the glob loader,
 Zod-validated. Schema enforces SEO limits that will fail the build, not warn:
-`title` ≤ 60 chars, `description` ≤ 160 chars, `category` enum (n8n, flutter, devops, raspberry-pi, tools,
-hardware, tech-news), `cover` is a required `image()`. Optional: `updated`, `tags`, `draft`, `publishAt` (scheduled
+`title` ≤ 60 chars, `description` ≤ 160 chars, `category` enum (n8n, ai, devops, flutter, hardware,
+tools), `cover` is a required `image()`. Optional: `updated`, `tags`, `draft`, `publishAt` (scheduled
 publish date — when set, `draft` must also be `true`, enforced by a schema `.refine()`; on the day it's
 due, `publish-scheduled` flips `draft` off and rewrites `date` to this value), `changelog` (see
 **Updating a published post** below — three `.refine()`s tie it to `updated` and `date`).

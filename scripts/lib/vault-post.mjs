@@ -24,28 +24,25 @@ const DESCRIPTION_MIN = 120;
 /**
  * vault 分類 → repo 分類 slug。
  *
- * key 一律是正規化後（trim + 小寫）的值：vault 裡同一個概念中英文並存——
- * `工具與應用` 5 篇對 `tools` 2 篇、`架站與部署` 6 篇對 `devops` 1 篇、
- * `Raspberry Pi` 3 篇對 `raspberry-pi` 1 篇——兩種寫法都得認。
+ * key 一律是正規化後（trim + 小寫）的值。vault 名稱與 slug 兩種寫法都認，
+ * 其他一律不認：舊分類名（工具與應用、Raspberry Pi、科技新聞……）對到新分類不是一對一，
+ * 回 null 讓 sync-from-vault 擋下，比默默塞進某個分類安全。
  *
- * `硬體維護` → `hardware` 的設計見設計文件 D8，對應 UPS 系列 4 篇。
- *
- * 加分類時，content.config.ts、site-meta.ts 兩處與 subset-fonts.mjs 要一起改。
+ * 加分類時，content.config.ts、site-meta.ts 兩處與 subset-fonts.mjs 要一起改，
+ * vault 端的分類選項（frontmatter skill 規格）也要同步。
  */
 const CATEGORY_MAP = new Map([
   ['n8n', 'n8n'],
-  ['架站與部署', 'devops'],
+  ['ai 實戰', 'ai'],
+  ['ai', 'ai'],
+  ['架站與伺服器', 'devops'],
   ['devops', 'devops'],
-  ['工具與應用', 'tools'],
-  ['tools', 'tools'],
-  ['raspberry pi', 'raspberry-pi'],
-  ['raspberry-pi', 'raspberry-pi'],
   ['flutter 開發', 'flutter'],
   ['flutter', 'flutter'],
-  ['硬體維護', 'hardware'],
+  ['硬體與嵌入式', 'hardware'],
   ['hardware', 'hardware'],
-  ['科技新聞', 'tech-news'],
-  ['tech-news', 'tech-news'],
+  ['效率工具', 'tools'],
+  ['tools', 'tools'],
 ]);
 
 /**
@@ -286,7 +283,11 @@ export function transformPost(data, body, options = {}) {
   }
 
   const category = mapCategory(data.category);
-  if (!category) issues.push(`category 無對應：${JSON.stringify(data.category ?? null)}`);
+  if (!category) {
+    issues.push(
+      `category 無對應：${JSON.stringify(data.category ?? null)}（可用值見 vault 的 .claude/skills/frontmatter/references/full-spec.md）`,
+    );
+  }
 
   const date = toDate(data.created);
   if (!date) issues.push('缺 created（或格式無法解析）');

@@ -8,7 +8,7 @@ changelog:
   - date: 2026-07-23
     note: "加註免費額度政策已異動，並修正 MCP 文件連結"
 description: "Gemini CLI 安裝與指令整理：Node.js 20 以上環境、三種登入方式，以及 /chat、/mcp、/tools 等指令用法。2026-06-18 起個人帳號已停用，只剩付費 API Key 與 Gemini Code Assist 企業授權可用，個人用戶建議改用 Antigravity CLI。"
-category: "tools"
+category: "ai"
 tags: ["AI", "Gemini"]
 cover: "./images/cover.webp"
 draft: false

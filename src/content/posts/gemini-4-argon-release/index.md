@@ -14,7 +14,7 @@ changelog:
   - date: 2026-10-14
     note: "補上 10 月 13 日開放付費用戶後各方案的可用範圍，以及介紹期價格的截止日"
 description: "Gemini 4 Argon 9 月 30 日發布、10 月 13 日開放付費用戶，DeepSWE 77.9% 第一、輸出上限 1M token，終端機操作仍輸 Opus 5.5 與 GPT-6 Astra。整理官方數字、實測三項任務，並對照 11 月推出的 Carbon、Hydrogen、Neon。"
-category: "tech-news"
+category: "ai"
 tags: ["Gemini", "LLM", "AI"]
 cover: "./images/cover.webp"
 draft: false

@@ -6,7 +6,7 @@ changelog:
   - date: 2026-11-14
     note: "安裝改釘 v2.8.2，補 KiCAD-MCP-Server 2.9.0 的網表同步、批次逾時與唯讀模式變動"
 description: "在 Windows 用 Claude Code 串接 KiCad 10、KiCad MCP 與 Freerouting，把一塊 63 顆零件的類比板從原理圖畫到自動佈線、DRC 歸零。這篇整理安裝步驟、從網表建板的做法、鋪銅順序，以及 MCP 回報成功卻沒生效、原理圖被寫成 0 bytes 等實際踩到的坑。"
-category: "tools"
+category: "ai"
 tags: ["claude-code"]
 cover: "./images/cover.webp"
 ---

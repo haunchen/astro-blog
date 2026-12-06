@@ -1,6 +1,6 @@
 # frankchen.tw
 
-個人技術部落格，記錄 n8n 自動化、Flutter 開發、DevOps、Raspberry Pi 與各種工具的實作筆記。
+個人技術部落格，記錄 n8n 自動化、AI 實戰、架站與伺服器、Flutter 跨平台開發、硬體與嵌入式、效率工具的實作筆記。
 
 Built with [Astro](https://astro.build/) v5, styled with [Tailwind CSS](https://tailwindcss.com/) v4, deployed on [Cloudflare Pages](https://pages.cloudflare.com/).
 
@@ -62,7 +62,7 @@ docs/                 # specs、plans、部署與 SEO 文件
 ```
 
 文章 frontmatter 受 Zod schema 約束，違反會讓 build 失敗而非只是警告：標題 ≤ 60 字、
-描述 ≤ 160 字、`category` 限 n8n / flutter / devops / raspberry-pi / tools / hardware / tech-news、封面圖必填。
+描述 ≤ 160 字、`category` 限 n8n / ai / devops / flutter / hardware / tools、封面圖必填。
 
 ## Design
 

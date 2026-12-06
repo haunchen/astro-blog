@@ -6,7 +6,7 @@ changelog:
   - date: 2026-11-30
     note: "補 0.1.0a10 與 H3 零複製載入、Qwen runtime 需求改為 macOS 26.2"
 description: "用 h3-image-mlx 在 24GB Mac mini 上跑 Qwen Image 2.1 Turbo，權重從 SSD 逐區塊讀，記憶體峰值不到 2GB，一張 1024×1280 約 3 分鐘。附 RTX 3060、3050 對照、硬碟速度實測、會不會傷 SSD，以及 MiniMax H3 的強弱。"
-category: "tools"
+category: "ai"
 tags: ["AI", "on-device-ai"]
 cover: "./images/cover.webp"
 ---

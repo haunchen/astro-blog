@@ -2,7 +2,7 @@
 title: "NFS 寫入導致應用程式當機？從 NFS4 切換到 NFS3 徹底解決"
 date: 2025-10-07
 description: "樹莓派開機後立即寫入 NFS 會讓應用程式整個卡死。從 Log 與執行緒卡在 D 狀態一路追到 NFS4 有狀態設計需 30 至 120 秒完成初始化，改用無狀態的 NFS3 協定後徹底消除開機等待時間，不必再空等一兩分鐘才能正常寫入檔案。"
-category: "raspberry-pi"
+category: "devops"
 tags: ["NFS3", "NFS4", "RaspberryPi"]
 cover: "./images/cover.webp"
 draft: false
