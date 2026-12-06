@@ -3,7 +3,7 @@
  *
  * 用途只有一個：讓 scripts/verify-headers.mjs 能把線上站回傳的 Link 標頭拆成
  * `(target, rel)` 的集合來比對。為什麼不能用 `value.includes('rel="describedby"')`
- * 那種整串比對——理由與同檔案 parseCsp 的註解完全一樣：
+ * 那種整串比對——理由與 lib/csp.mjs 的 parseCsp 註解完全一樣：
  *   (a) link-value 的順序改變（語意相同）會誤報失敗；
  *   (b) 更嚴重——zone 層若偷偷多塞一條指向別處的 link，includes 仍然為真，
  *       完全偵測不到。而 verify-headers 存在的唯一理由就是偵測 zone 層的靜默竄改。

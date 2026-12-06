@@ -399,6 +399,7 @@ async function resolveOgImagePath(articlePath) {
 }
 
 let failed = 0;
+let inlineHashFailed = false;
 console.log(`檢查來源：${ORIGIN}\n`);
 
 const checks = [...CHECKS];
@@ -568,6 +569,9 @@ for (const check of checks) {
 {
   // 不走 head()：要用瀏覽器 UA 取 HTML 本文，head() 的快取是給標頭檢查共用的。
   let problems;
+  // 頁面上的 hash 與放行清單對不上（不是請求失敗、也不只是 CSP 標頭缺字）時才為 true，
+  // 決定要不要印「同步新 hash」的提示。
+  let hashMismatch = false;
   try {
     const res = await fetch(ORIGIN + INLINE_HASH_CHECK.path, {
       redirect: 'follow',
@@ -578,8 +582,17 @@ for (const check of checks) {
     } else {
       const html = await res.text();
       const csp = res.headers.get('content-security-policy') ?? '';
+      const found = inlineScriptHashes(html);
+      // 一段都沒抓到時不算：那是注入不見了或不是瀏覽器請求，沒有「新 hash」可同步。
+      hashMismatch =
+        found.length > 0 &&
+        (found.some((h) => !INLINE_SCRIPT_HASHES.includes(h)) ||
+          INLINE_SCRIPT_HASHES.some((h) => !found.includes(h)));
       problems = [
-        ...diffInlineScriptHashes(INLINE_SCRIPT_HASHES, inlineScriptHashes(html)),
+        ...diffInlineScriptHashes(INLINE_SCRIPT_HASHES, found),
+        ...(found.length === 0 && ORIGIN !== 'https://frankchen.tw'
+          ? ['閘道只在正式網域（https://frankchen.tw）的 zone 上注入，對 preview／pages.dev 跑這項必然 FAIL']
+          : []),
         ...missingRawTokens(csp, INLINE_SCRIPT_HASHES).map(
           (t) => `回應標頭的 CSP 沒有逐字含 ${t}（hash 大小寫敏感）`,
         ),
@@ -592,10 +605,13 @@ for (const check of checks) {
     failed++;
     console.log(`[FAIL] ${INLINE_HASH_CHECK.name}`);
     for (const p of problems) console.log(`       ${INLINE_HASH_CHECK.path} → ${p}`);
-    console.log(
-      '       hash 對不上時：確認新內容仍是 Google 代碼閘道注入的，再把新 hash 同步到 ' +
-        'public/_headers 與 scripts/lib/csp.mjs 的 INLINE_SCRIPT_HASHES。',
-    );
+    if (hashMismatch) {
+      console.log(
+        '       hash 對不上時：確認新內容仍是 Google 代碼閘道注入的，再把新 hash 同步到 ' +
+          'public/_headers 與 scripts/lib/csp.mjs 的 INLINE_SCRIPT_HASHES。',
+      );
+    }
+    inlineHashFailed = true;
   } else {
     console.log(`[PASS] ${INLINE_HASH_CHECK.name}`);
   }
@@ -629,6 +645,12 @@ if (failed) {
       '問題在 zone 層：Cloudflare Dashboard → Rules → Transform Rules → ' +
       'Modify Response Header，以及 Rules → Managed Transforms。',
   );
+  if (inlineHashFailed) {
+    console.log(
+      `「${INLINE_HASH_CHECK.name}」那項不符時，另外對照 scripts/lib/csp.mjs 的 ` +
+        'INLINE_SCRIPT_HASHES 與 public/_headers 的 script-src。',
+    );
+  }
   process.exit(1);
 }
 console.log('全部符合預期。');

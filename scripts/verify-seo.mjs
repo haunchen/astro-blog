@@ -16,6 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { globSync } from 'glob';
 import { XMLParser } from 'fast-xml-parser';
 import matter from 'gray-matter';
+import { inlineScriptHashes } from './lib/csp.mjs';
 
 const PROJECT_ROOT = path.resolve(fileURLToPath(new URL('.', import.meta.url)), '..');
 const DIST = path.join(PROJECT_ROOT, 'dist');
@@ -1028,6 +1029,24 @@ check('_redirects 的站內目標都存在於建置產物', (failures) => {
     const file = rel === '' || rel.endsWith('/') ? path.join(rel, 'index.html') : rel;
     if (!existsSync(path.join(DIST, file))) {
       failures.push({ page: '/_redirects', reason: `301 目標不存在：${target}（來源 ${source}）` });
+    }
+  }
+});
+
+// 建置產物不得有可執行的內聯 script。
+//
+// public/_headers 的 script-src 不帶 'unsafe-inline'，dist 裡出現任何內聯 script，
+// 正式站的瀏覽器都會擋下它。而這在 PR 階段完全看不出來：CI 跑的是 astro preview，
+// 不套用 _headers，頁面在預覽裡一切正常，上線後才靜默失效。
+//
+// 期望值是 0：Cloudflare Google 代碼閘道的兩段 GA4 script 是邊緣才注入的，不在 dist 裡
+// （那兩段以 sha256 放行，由 verify-headers 對正式站驗）。JSON-LD 等資料區塊
+// 瀏覽器不執行，inlineScriptHashes 不算。
+check('建置產物沒有可執行的內聯 script', (failures) => {
+  for (const { pathname, html } of pages) {
+    const count = inlineScriptHashes(html).length;
+    if (count > 0) {
+      failures.push({ page: pathname, reason: `有 ${count} 段可執行的內聯 script（script-src 不帶 'unsafe-inline'，正式站會被擋下）` });
     }
   }
 });

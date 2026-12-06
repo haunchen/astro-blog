@@ -111,7 +111,6 @@ D 是技術上待決但已開 issue 追蹤。
       （`static.cloudflareinsights.com`）被 `script-src 'self'` 擋掉——這是只看
       repo 不會發現的問題，靠 `securitypolicyviolation` 監聽器實測才抓到。
       選擇放行而非關閉分析：站主有在使用該數據。隱私權政策同步據實揭露。
-      註：Bot Management 的 JS Detections 不需例外，Cloudflare 以同源路徑提供。
 
 - [x] **Keyword stuffing 警告（25 頁）**。已評估，接受現況。與 word-count 那條
       同一個病根：該規則以空白切詞計算密度，中文散文沒有空白，2000 個漢字在它

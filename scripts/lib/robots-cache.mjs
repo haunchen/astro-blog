@@ -22,6 +22,9 @@ export function parseMaxAge(cacheControl) {
 export function classifyRobotsMismatch({ originMatches, age, maxAge }) {
   if (!originMatches) return 'drift';
   if (!(age > 0)) return 'drift';
+  // 以 max-age 近似邊緣快取的 TTL，前提是 public/_headers 對 robots.txt 只設 max-age。
+  // 若日後加了較短的 s-maxage，邊緣實際的 TTL 就是 s-maxage，這裡要改成看 s-maxage，
+  // 否則會把該 FAIL 的副本降成 WARN。
   if (maxAge === null || age > maxAge) return 'stale-overdue';
   return 'edge-stale';
 }

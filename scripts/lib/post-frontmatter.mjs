@@ -10,6 +10,8 @@ export const POST_CATEGORIES = ['n8n', 'ai', 'devops', 'flutter', 'hardware', 't
 
 const REQUIRED_FIELDS = ['title', 'description', 'date', 'category', 'cover'];
 
+const isPresent = (value) => value !== undefined && value !== null && value !== '';
+
 /**
  * pre-commit 的 frontmatter 秒級檢查，回傳問題清單（空陣列＝通過）。
  *
@@ -23,17 +25,20 @@ const REQUIRED_FIELDS = ['title', 'description', 'date', 'category', 'cover'];
 export function checkPostFrontmatter(data, postFile, fileExists) {
   const reasons = [];
   for (const field of REQUIRED_FIELDS) {
-    const value = data[field];
-    if (value === undefined || value === null || value === '') reasons.push(`缺少 ${field}`);
+    if (!isPresent(data[field])) reasons.push(`缺少 ${field}`);
   }
   if (typeof data.description === 'string' && data.description !== '') {
     const len = data.description.length;
     if (len < 120 || len > 160) reasons.push(`description 長度為 ${len} 字，須介於 120–160`);
   }
-  if (typeof data.category === 'string' && data.category !== '' && !POST_CATEGORIES.includes(data.category)) {
+  if (isPresent(data.category) && typeof data.category !== 'string') {
+    reasons.push('category 必須是字串');
+  } else if (typeof data.category === 'string' && data.category !== '' && !POST_CATEGORIES.includes(data.category)) {
     reasons.push(`category「${data.category}」不在允許清單（${POST_CATEGORIES.join(', ')}）`);
   }
-  if (typeof data.cover === 'string' && data.cover !== '') {
+  if (isPresent(data.cover) && typeof data.cover !== 'string') {
+    reasons.push('cover 必須是字串');
+  } else if (typeof data.cover === 'string' && data.cover !== '') {
     const coverPath = path.posix.join(path.posix.dirname(postFile), data.cover);
     if (!fileExists(coverPath)) reasons.push(`cover 指向的檔案不存在：${coverPath}`);
   }

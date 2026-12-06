@@ -293,10 +293,9 @@ chain、redirect chain 則是「爬 localhost 但 canonical/sitemap 指向正式
   `vite.build.assetsInlineLimit: 0` 讓這些 script 一律外部化，全站 104 頁 inline
   script 歸零，`script-src` 得以鎖到 `'self'`。**代價：此後不能再寫 `is:inline`
   的 `<script>`，會被 CSP 擋掉。**
-  > `script-src` 曾為 Google AdSense 加回 `'unsafe-inline'`（`docs/specs/monetization.md`
-  > R10、D5），實測真正的內聯來源是 Cloudflare JS Detections 與 Google 代碼閘道。
-  > 前者已關閉，後者的兩段固定內容以 sha256 放行，`'unsafe-inline'` 已收回，
-  > 本站自己寫的內聯 script 會被 CSP 擋掉這件事再度成立。
+  > `script-src` 不含 `'unsafe-inline'`；以兩個 sha256 放行 Cloudflare Google 代碼閘道
+  > 在邊緣注入的內聯 script（見 `docs/specs/monetization.md` R10、D5），本站自己寫的
+  > 內聯 script 會被 CSP 擋掉。
 - **Decision（style-src 保留 'unsafe-inline'）**: View Transitions 逐頁產生內容不同的
   `view-transition-name` 樣式，無法外部化也無法預先算 hash。刻意不動
   `build.inlineStylesheets`——強制外部化並不會讓 style-src 變嚴，只會多出
@@ -370,6 +369,5 @@ zone 設定不在版控裡。兩份目前刻意不同（交集只有 CCBot 與 B
 - 不做多語系（hreflang 僅自我宣告）
 - 不主動引入第三方 JS（自建分析、RUM、字型 CDN 一律不做）。例外都不是我們加的：
   Cloudflare 在邊緣注入的 Web Analytics beacon（CSP 具名來源，見 R8）與 Google 代碼閘道的
-  兩段內聯 script（CSP 以 sha256 放行）。JS Detections 也曾由邊緣注入，已關閉（見
-  「Cloudflare 機器人設定」第 2 點）
+  兩段內聯 script（CSP 以 sha256 放行）
 - 不改寫文章正文（僅 frontmatter description 與 a11y 相關的 markdown 渲染）

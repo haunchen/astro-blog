@@ -29,6 +29,14 @@ test('category 不在允許清單時報錯並列出允許值', () => {
   assert.match(reasons[0], /n8n, ai, devops, flutter, hardware, tools/);
 });
 
+test('category 有值但不是字串時報必須是字串', () => {
+  assert.deepEqual(checkPostFrontmatter(valid({ category: ['n8n'] }), POST, exists), ['category 必須是字串']);
+});
+
+test('cover 有值但不是字串時報必須是字串', () => {
+  assert.deepEqual(checkPostFrontmatter(valid({ cover: 123 }), POST, exists), ['cover 必須是字串']);
+});
+
 test('缺 cover 時報缺少', () => {
   const data = valid();
   delete data.cover;

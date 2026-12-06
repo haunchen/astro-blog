@@ -123,15 +123,21 @@ if (!existsSync(SOURCE_FILE)) {
     // 不一致時再問一次來源端（cache-busting 的請求會繞過邊緣快取）。
     let originMatches = false;
     let originNote;
+    // 'match'：來源端與 repo 一致；'mismatch'：來源端也與 repo 不一致；
+    // 'error'：請求失敗或非 2xx，沒能向來源端確認。
+    let originState;
     try {
       const originRes = await fetch(`${ORIGIN}/robots.txt?_verify=${Date.now()}`, { redirect: 'follow' });
       if (originRes.ok) {
         originMatches = normalize(await originRes.text()) === normalize(source);
+        originState = originMatches ? 'match' : 'mismatch';
         originNote = originMatches ? '與 repo 一致' : '也與 repo 不一致';
       } else {
+        originState = 'error';
         originNote = `回應 ${originRes.status}`;
       }
     } catch (err) {
+      originState = 'error';
       originNote = `請求失敗：${err.message}`;
     }
     const maxAge = parseMaxAge(res.headers.get('cache-control'));
@@ -175,8 +181,12 @@ if (!existsSync(SOURCE_FILE)) {
         '       處理方式：Cloudflare Dashboard → Caching → Configuration → ' +
           'Purge Cache，對 ' + ORIGIN + '/robots.txt 做單一 URL 清除。',
       );
+    } else if (originState === 'error') {
+      console.log('       判定：無法向來源端確認（見上一行），先重跑一次再判斷是否漂移。');
+    } else if (originState === 'mismatch') {
+      console.log('       判定：來源端也與 repo 不一致——部署沒生效、被 zone 層改寫，或檔案本身不對。');
     } else {
-      console.log('       判定：來源端也與 repo 不一致（或不是快取副本）——部署沒生效、被 zone 層改寫，或檔案本身不對。');
+      console.log('       判定：來源端正確，但這份回應不是快取副本（沒有 Age），不一致的原因不在邊緣快取。');
     }
   }
 }

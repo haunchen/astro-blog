@@ -33,6 +33,25 @@ test('diffCsp：多出的來源與缺少的指令都會報', () => {
   ]);
 });
 
+test("diffCsp：hash 來源大小寫敏感，'sha256-AbC=' 與 'sha256-abc=' 是不同的來源", () => {
+  assert.deepEqual(diffCsp("script-src 'sha256-AbC='", "script-src 'sha256-abc='"), [
+    "script-src 缺少來源：'sha256-AbC='",
+    "script-src 多出未預期來源：'sha256-abc='（可能是 zone 層規則注入）",
+  ]);
+});
+
+test('diffCsp：實際值多出期望沒有的指令會報', () => {
+  assert.deepEqual(diffCsp("default-src 'self'", "default-src 'self'; report-uri https://evil.example"), [
+    '多出未預期的指令 report-uri（可能是 zone 層規則注入）',
+  ]);
+});
+
+test('diffCsp：同一指令在實際值出現兩次會報重複', () => {
+  assert.deepEqual(diffCsp("default-src 'self'", "default-src 'self'; default-src 'none'"), [
+    '指令重複出現（規格上後者會被忽略）：default-src',
+  ]);
+});
+
 test('readEnforcedCsp：只讀 enforcing 那行，不會誤抓 Report-Only', () => {
   const text = [
     '/*',
@@ -65,6 +84,10 @@ test('inlineScriptHashes：只算可執行的內聯 script，略過有 src 與 J
   assert.deepEqual(inlineScriptHashes(html), [h, h, h]);
 });
 
+test('inlineScriptHashes：內容含 CRLF 時，hash 與 LF 版相同（HTML 解析會先正規化換行）', () => {
+  assert.deepEqual(inlineScriptHashes('<script>a\r\nb</script>'), inlineScriptHashes('<script>a\nb</script>'));
+});
+
 test('diffInlineScriptHashes：一致時沒有問題', () => {
   assert.deepEqual(diffInlineScriptHashes(["'sha256-a'", "'sha256-b'"], ["'sha256-b'", "'sha256-a'"]), []);
 });
@@ -91,5 +114,7 @@ test('missingRawTokens：大小寫不同視為缺少', () => {
 
 test('public/_headers 的 enforcing CSP 逐字含 INLINE_SCRIPT_HASHES', () => {
   const headers = readFileSync(new URL('../../public/_headers', import.meta.url), 'utf8');
-  assert.deepEqual(missingRawTokens(readEnforcedCsp(headers), INLINE_SCRIPT_HASHES), []);
+  const actual = readEnforcedCsp(headers);
+  assert.ok(actual, 'public/_headers 找不到 Content-Security-Policy');
+  assert.deepEqual(missingRawTokens(actual, INLINE_SCRIPT_HASHES), []);
 });

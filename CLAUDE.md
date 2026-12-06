@@ -18,7 +18,7 @@ no `wrangler.toml` on purpose (a Pages config file would override the dashboard 
 truth for build and runtime settings, which is a bigger change than this one flag).
 
 ```bash
-npm test           # 310 unit tests covering scripts/lib/ (WordPress migration toolchain + markdown
+npm test           # 318 unit tests covering scripts/lib/ (WordPress migration toolchain + markdown
                     # export incl. changelog blockquote + DNS-AID parsing/evaluation +
                     # page-md.mjs page→markdown conversion +
                     # md-path.mjs path mapping + og-image.mjs OG rendering/hashing +
@@ -127,7 +127,7 @@ Per-tag pages are excluded from the sitemap by a `filter` (low index value, dupl
 - `vite.build.assetsInlineLimit: 0` keeps every script external, which is what lets `script-src` in
   `public/_headers` stay free of `'unsafe-inline'`. Raising the limit inlines small scripts like
   `Nav.astro`'s and CSP will block them in production — not in CI, since `astro preview` doesn't apply
-  `_headers`. AdSense does not need `'unsafe-inline'`; the inline script that once forced it was
+  `_headers`; `verify:seo` fails when `dist/` holds an executable inline script. AdSense does not need `'unsafe-inline'`; the inline script that once forced it was
   Cloudflare JS Detections, now disabled at the zone via API (see `docs/specs/monetization.md` R10/D5).
   The two `sha256-…` sources in `script-src` allow the two inline snippets Cloudflare's Google tag
   gateway injects at the edge (browser UAs only). They live in `INLINE_SCRIPT_HASHES`

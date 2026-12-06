@@ -9,8 +9,8 @@ import { createHash } from 'node:crypto';
  * script-src 以 hash 放行的內聯 script：Cloudflare Google 代碼閘道在邊緣注入的兩段
  * GA4 程式碼（只對瀏覽器 UA 注入，內容固定、全站相同）。理由與代價見 public/_headers
  * 的 GA4 那則註解。
- * 大小寫照原樣：base64 大小寫敏感，比對時不能經過 parseCsp（它會轉小寫），要用
- * missingRawTokens。
+ * 大小寫照原樣：base64 大小寫敏感。parseCsp 對 hash 與 nonce 來源保留原樣，
+ * 所以 diffCsp 能直接比對；missingRawTokens 是另一道逐字比對的保險。
  */
 export const INLINE_SCRIPT_HASHES = [
   "'sha256-w/pEWm8fZLUDl1f/X3pjnBU175davYrxw3I5bh7wUHQ='",
@@ -47,6 +47,12 @@ export const EXPECTED_CSP_DIRECTIVES = [
   'upgrade-insecure-requests',
 ];
 
+const CASE_SENSITIVE_SOURCE_RE = /^'(?:sha256|sha384|sha512|nonce)-/i;
+
+function normalizeSource(token) {
+  return CASE_SENSITIVE_SOURCE_RE.test(token) ? token : token.toLowerCase();
+}
+
 /**
  * 把 CSP 值解析成 `指令名 -> 來源集合`。
  *
@@ -58,8 +64,10 @@ export const EXPECTED_CSP_DIRECTIVES = [
  *       zone 層的靜默竄改，漏掉「多出來的來源」等於漏掉最該抓的那種攻擊。
  * 改成集合比對後，順序無關、多一個少一個都會報。
  *
- * 來源一律轉小寫：CSP 的關鍵字（'self' / 'none'）與主機名稱都是大小寫不敏感的，
- * 不正規化會把 'SELF' 誤判成多出來的來源。
+ * 來源轉小寫：CSP 的關鍵字（'self' / 'none'）與主機名稱都是大小寫不敏感的，
+ * 不正規化會把 'SELF' 誤判成多出來的來源。例外是 hash 與 nonce 來源
+ * （'sha256-' / 'sha384-' / 'sha512-' / 'nonce-' 開頭，前綴不分大小寫判斷）：
+ * 它們的值是 base64，大小寫敏感，轉小寫會讓不同的 hash 看起來相同，保留原樣。
  */
 export function parseCsp(value) {
   const directives = new Map();
@@ -75,7 +83,7 @@ export function parseCsp(value) {
       duplicated.push(name);
       continue;
     }
-    directives.set(name, new Set(tokens.slice(1).map((s) => s.toLowerCase())));
+    directives.set(name, new Set(tokens.slice(1).map(normalizeSource)));
   }
   return { directives, duplicated };
 }
@@ -128,8 +136,9 @@ const EXECUTABLE_SCRIPT_TYPES = new Set(['', 'text/javascript', 'application/jav
 
 /**
  * 算出 HTML 中每段可執行內聯 script 的 CSP hash 來源字串（`'sha256-<base64>'`），依出現順序。
- * 有 src 的、type 不可執行的（JSON-LD）略過。內容取 <script> 與 </script> 之間的原始文字，
- * 不做任何正規化——瀏覽器算 hash 用的就是這段原文。
+ * 有 src 的、type 不可執行的（JSON-LD）略過。內容取 <script> 與 </script> 之間的文字，
+ * 只把 CRLF／CR 正規化成 LF：HTML 解析會先做這個正規化，瀏覽器算 hash 用的是
+ * 正規化後的內容，不是原始位元組。
  */
 export function inlineScriptHashes(html) {
   const hashes = [];
@@ -138,7 +147,7 @@ export function inlineScriptHashes(html) {
     if (/\ssrc\s*=/i.test(attrs)) continue;
     const type = (attrs.match(/\stype\s*=\s*["']?([^"'\s>]+)/i)?.[1] ?? '').toLowerCase();
     if (!EXECUTABLE_SCRIPT_TYPES.has(type)) continue;
-    hashes.push(`'sha256-${createHash('sha256').update(m[2], 'utf8').digest('base64')}'`);
+    hashes.push(`'sha256-${createHash('sha256').update(m[2].replace(/\r\n?/g, '\n'), 'utf8').digest('base64')}'`);
   }
   return hashes;
 }

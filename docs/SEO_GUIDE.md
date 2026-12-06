@@ -173,27 +173,25 @@ CI 對應：
 
 ## CSP
 
-`public/_headers` 的 `Content-Security-Policy` 曾把 `script-src` 收緊到 `'self'`
-（不含 `unsafe-inline`），但 2026-08-04 起為了 Google AdSense 又加回了
-`'unsafe-inline'`（見 `docs/specs/monetization.md` D5）——**「內聯 script 會被
-CSP 擋掉」這道防線目前不存在**，寫 `<script is:inline>` 不會再被瀏覽器擋下來執行。
-以下規則因此改成靠 code review 自律頂著，而非靠 CSP 強制：
+`public/_headers` 的 `Content-Security-Policy` 裡，`script-src` 不帶 `'unsafe-inline'`。
+寫 `<script is:inline>`（JSON-LD 除外）會在正式站被 CSP 擋下；CI 跑的是
+`astro preview`，不套用 `_headers`，所以 PR 階段看不出來。`script-src` 裡的兩個
+sha256 只放行 Cloudflare Google 代碼閘道在邊緣注入的兩段 GA4 script，不是給本站
+自己的內聯 script 用的。理由與代價見 `public/_headers` 的註解，以及
+`docs/specs/monetization.md` R10、D5。
 
-- **仍然不要寫 `<script is:inline>`**（或任何會被 Astro 判定為需要保留內聯的
-  script）——CSP 現在不會擋，但保持全站 script 外部化仍是對的做法：它讓日後收緊
-  CSP（或改由 middleware 逐路徑覆寫，見 D5 的「未來可收斂的方向」）能從「所有
-  script 本來就已外部化」出發，而不必先找出並外部化中途混進來的內聯 script。
+- **不要寫 `<script is:inline>`**（或任何會被 Astro 判定為需要保留內聯的
+  script）——正式站會擋下它。
 - 正常寫法：像 `src/components/Nav.astro` 那樣寫普通 `<script>`（不加 `is:inline`）。
   `astro.config.mjs` 設了 `vite.build.assetsInlineLimit: 0`，Astro 會把這類 hoisted
-  script 打包成外部檔案（同源，`script-src` 一定放行），而不是內聯進 HTML。這說的
-  是本站程式碼本身乾不乾淨，不是 `script-src` 這條標頭現在實際生效的樣子。
+  script 打包成外部檔案（同源，`script-src` 一定放行），而不是內聯進 HTML。
 - JSON-LD（`<script type="application/ld+json">`，見 `JsonLd.astro`）雖然寫了
   `is:inline`，但**不受 `script-src` 管控**——瀏覽器不會把 `application/ld+json`
   當可執行腳本解析，所以這裡的 `is:inline` 一直都不是問題，不要誤以為要一併改掉。
 - `style-src` 仍保留 `'unsafe-inline'`：Astro View Transitions（`ClientRouter`）會
   逐頁產生內容不同的 `view-transition-name` 樣式並內聯輸出，無法外部化也無法預先
-  算 hash，這是本站程式碼本身需要 `unsafe-inline` 的唯一原因——`script-src` 是否
-  也帶 `unsafe-inline` 是另一組取捨（見上），不要合併著讀。
+  算 hash，這是本站程式碼本身需要 `unsafe-inline` 的唯一原因，只限 `style-src`，
+  `script-src` 不帶。
 
 ## 刻意不做的事
 

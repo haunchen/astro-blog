@@ -131,7 +131,7 @@ jobs:
         if: steps.headers.outcome == 'failure' || steps.robots.outcome == 'failure' || steps.assets.outcome == 'failure' || steps.squirrelscan.outcome == 'failure' || steps.squirrelscan_coverage.outcome == 'failure'
         run: |
           if [ "${{ steps.headers.outcome }}" = "failure" ]; then
-            echo "::error::正式站回應標頭與 public/_headers 的意圖不一致，見上方 verify-headers 輸出。"
+            echo "::error::正式站回應標頭與 public/_headers 的意圖不一致，見上方 verify-headers 輸出。內聯 script hash 不符時見 verify-headers 輸出的提示。"
             {
               echo "### 標頭檢查未通過"
               echo "正式站實際回傳的標頭與 \`public/_headers\` 不一致。"
