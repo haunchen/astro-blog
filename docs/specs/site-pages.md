@@ -259,8 +259,8 @@ last_modified: 2026-12-06
 
 ### D13: 文章下拉採 3 項策展清單
 - **Decision**: 文章下拉固定列 3 項（n8n 相關文章／Flutter 開發／AI 實戰），與 `CATEGORIES` 顯示名解耦
-- **Rationale**: 使用者要求照原圖，下拉文字為策展標籤、非自動由分類顯示名產生
-- **Date**: 2026-06-28
+- **Rationale**: 下拉文字為策展標籤、非自動由分類顯示名產生。樹莓派分類併入硬體與嵌入式後，第三項改放 AI 實戰——它是目前文章成長最多的主題；n8n 與 Flutter 兩項維持
+- **Date**: 2026-12-06
 
 ### D14: Footer 社群／連結由 site-meta 單一來源、欄位標籤為策展文字
 - **Decision**: 社群圖示由 `sameAs`＋`email` 推出；footer 欄一標籤沿用原站策展文字（WordPress 架站=devops、App 應用開發=flutter）

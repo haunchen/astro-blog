@@ -193,6 +193,11 @@ test('transformPost：分類無對應判為 blocked 並帶出原值', () => {
   assert.ok(r.issues.some((i) => i.includes('醫療知識')));
 });
 
+test('transformPost：分類無對應的訊息指向可用值的去處', () => {
+  const r = transformPost(validData({ category: '醫療知識' }), '正文');
+  assert.ok(r.issues.some((i) => i.includes('full-spec.md')));
+});
+
 test('transformPost：超長 title/description 各自 blocked，兩條一次報完', () => {
   const r = transformPost(
     validData({ title: 'a'.repeat(61), description: 'b'.repeat(161) }),

@@ -283,7 +283,11 @@ export function transformPost(data, body, options = {}) {
   }
 
   const category = mapCategory(data.category);
-  if (!category) issues.push(`category 無對應：${JSON.stringify(data.category ?? null)}`);
+  if (!category) {
+    issues.push(
+      `category 無對應：${JSON.stringify(data.category ?? null)}（可用值見 vault 的 .claude/skills/frontmatter/references/full-spec.md）`,
+    );
+  }
 
   const date = toDate(data.created);
   if (!date) issues.push('缺 created（或格式無法解析）');
