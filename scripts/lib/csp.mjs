@@ -174,7 +174,7 @@ export function diffInlineScriptHashes(allowed, found) {
 
 /**
  * 回傳 tokens 中沒有逐字出現在 CSP 值裡的那些（大小寫敏感）。
- * 給 hash 這種大小寫敏感的來源用；parseCsp 會轉小寫，比不出 hash 被改壞。
+ * 給 hash 這種大小寫敏感的來源當逐字比對的保險，不經過 parseCsp 解析。
  */
 export function missingRawTokens(cspValue, tokens) {
   const present = new Set(cspValue.split(/[\s;]+/).filter(Boolean));
