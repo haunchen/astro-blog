@@ -12,8 +12,6 @@
   # 位置。same-origin 是這個標頭最嚴的一級；放寬版的 same-origin-allow-popups 才是
   # 「自己開的 popup 保住 opener 關係」那個，用在 OAuth 那類要靠 popup 回傳結果的
   # 流程——本站沒有這種流程，所以直接取嚴格的那級。
-  # 註：這段原本把兩者的鬆緊寫反，還說 same-origin「保留跨來源 popup 的正常運作」，
-  # 兩處都是反的（issue #49）。結論（選 same-origin）從頭到尾沒問題，錯的只有理由。
   Cross-Origin-Opener-Policy: same-origin
   # CSP：全站為 Astro 靜態輸出，逐一核對 dist/ 實際產物後才定案，避免寫得比實際更嚴而壞站：
   #   - script-src 不含 'unsafe-inline'：astro.config.mjs 已設 vite.build.assetsInlineLimit: 0，
