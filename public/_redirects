@@ -44,7 +44,7 @@
 # og:image，社群平台與外部轉貼手上都還存著它，重抓拿到 404 就是分享預覽整張破圖。
 #
 # 目標寫死雜湊檔名是刻意的，代價也很明確——換圖時這兩行必須跟著改。
-# 為此 scripts/verify-seo.mjs 有一條「_redirects 指向 /_astro/ 的目標都要真的存在」，
+# 為此 scripts/verify-seo.mjs 有一條「_redirects 的站內目標都存在於建置產物」，
 # 忘了改會在 PR 的 verify:seo 當場紅燈，不會靜默變成 404。
 /cover.webp    /_astro/cover.BWTGuh95.webp             301
 /logo.webp     /_astro/logo.Bn6CCIKv.webp              301

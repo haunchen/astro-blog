@@ -997,36 +997,22 @@ check('偏好來源 CTA：文章頁 2 個（aside + footer）、非文章頁 1 �
   }
 });
 
-// _redirects 裡指向 /_astro/ 的目標必須真的被 emit 出來。
+// _redirects 裡每條站內目標都必須真的被 emit 出來。
 //
-// 這條守的是 issue #35 留下的一個刻意取捨：cover.webp 與 logo.webp 搬進 src/assets/ 之後
-// 網址帶內容雜湊，而 public/_redirects 為了不讓舊網址 404，把雜湊檔名寫死在 301 的目標裡。
-// 換圖時那兩行必須跟著改——沒有這條檢查的話，忘了改的下場是 301 到一個不存在的檔案，
-// build 全綠、頁面全正常，只有拿著舊網址來的社群爬蟲會撞到 404，而那正是當初加 301 要避免的。
-check('_redirects 指向 /_astro/ 的目標都存在於建置產物', (failures) => {
-  const redirectsPath = path.join(DIST, '_redirects');
-  if (!existsSync(redirectsPath)) {
-    failures.push({ page: '/_redirects', reason: '檔案不存在' });
-    return;
-  }
-  for (const line of readFileSync(redirectsPath, 'utf8').split('\n')) {
-    const trimmed = line.trim();
-    if (!trimmed || trimmed.startsWith('#')) continue;
-    const target = trimmed.split(/\s+/)[1];
-    if (!target?.startsWith('/_astro/')) continue;
-    if (!existsSync(path.join(DIST, target.replace(/^\//, '')))) {
-      failures.push({ page: '/_redirects', reason: `301 目標不存在：${target}（來源 ${trimmed.split(/\s+/)[0]}）` });
-    }
-  }
-});
-
-// 同一個取捨的第二個實例：標籤網址 slugify（2026-08-19）為了不讓 2026-07-22 起用過的
-// 那批網址 404，把 37 條「舊標籤網址 → 新標籤網址」寫進 _redirects。
+// 301 到一個不存在的網址比直接 404 更糟：build 全綠、頁面全正常，只有拿著舊網址來的人
+// 會撞到 404，搜尋引擎還會先把權重轉過去才發現目標不存在。而這些目標會在 repo 的
+// 別處被動掉，_redirects 本身沒人會順手改：
 //
-// 標籤是作者在 frontmatter 裡隨手加的，刪掉最後一篇帶某標籤的文章、或只是改個寫法，
-// 那個標籤頁就沒了，而指向它的 301 會安靜地變成「301 到 404」——比直接 404 更糟，
-// 因為搜尋引擎會把權重轉過去才發現目標不存在。
-check('_redirects 指向 /tag/ 的目標都存在於建置產物', (failures) => {
+// - /_astro/：issue #35 把 cover.webp 與 logo.webp 搬進 src/assets/ 後網址帶內容雜湊，
+//   301 目標寫死了雜湊檔名，換圖時那兩行必須跟著改
+// - /tag/：標籤網址 slugify 留下的舊網址 → 新網址；刪掉最後一篇帶某標籤的文章、
+//   或只是改個寫法，那個標籤頁就沒了
+// - /category/：分類合併或改名留下的舊分類 → 新分類；目標打錯字、或指到一個 0 篇
+//   而不生頁的分類
+//
+// 所以不按前綴挑，所有以 / 開頭的目標一律檢查：結尾是 / 的對到 <path>/index.html，
+// 其餘（.md、.xml、圖檔）對到同名檔案。外部網址與帶 :splat 等佔位符的目標不在建置產物裡，跳過。
+check('_redirects 的站內目標都存在於建置產物', (failures) => {
   const redirectsPath = path.join(DIST, '_redirects');
   if (!existsSync(redirectsPath)) {
     failures.push({ page: '/_redirects', reason: '檔案不存在' });
@@ -1036,10 +1022,11 @@ check('_redirects 指向 /tag/ 的目標都存在於建置產物', (failures) =>
     const trimmed = line.trim();
     if (!trimmed || trimmed.startsWith('#')) continue;
     const [source, target] = trimmed.split(/\s+/);
-    if (!target?.startsWith('/tag/')) continue;
+    if (!target?.startsWith('/') || target.startsWith('//') || /[:*]/.test(target)) continue;
     // 標籤含中文時網址是 percent-encoded，而 dist 裡的目錄名是原文，比對前要解碼。
-    const dir = decodeURIComponent(target).replace(/^\//, '').replace(/\/$/, '');
-    if (!existsSync(path.join(DIST, dir, 'index.html'))) {
+    const rel = decodeURIComponent(target.split(/[?#]/)[0]).replace(/^\//, '');
+    const file = rel === '' || rel.endsWith('/') ? path.join(rel, 'index.html') : rel;
+    if (!existsSync(path.join(DIST, file))) {
       failures.push({ page: '/_redirects', reason: `301 目標不存在：${target}（來源 ${source}）` });
     }
   }
