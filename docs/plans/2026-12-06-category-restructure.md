@@ -15,7 +15,9 @@ Context: `CONTEXT.md`
 範圍說明：
 - 使用者說的「vault 的 tag list」，在 vault 裡實際對應的是 frontmatter skill 規格與模板中的分類選項清單（`99-Template/tag-whitelist.md` 是主題 tag 白名單，不含分類，本計畫不動它）。
 - `scripts/lib/frontmatter.mjs` 的 `mapCategory` 屬於一次性的 WordPress WXR 匯入器，吃的是 WP nicename，不在本次範圍。
-- `style-preview.html`、`src/pages/404.astro`、`src/pages/articles.astro`、首頁 `HOME` 文案裡的主題敘述是概括說法，不是分類清單，不改。
+- `style-preview.html`、`src/pages/404.astro`、`src/pages/articles.astro`、首頁 `HOME` 的 title／description 裡的主題敘述（「架站部署」「樹莓派」）是概括說法，不是分類清單，不改：它們描述的主題仍然成立，改首頁 title 牽動 SEO，不在這次範圍。
+- `docs/specs/content-migration.md` 的分類列舉屬於 WP 遷移當時的紀錄，不改。
+- 改短標籤會讓移動分類的文章 OG 圖內容改變、檔名雜湊跟著換，這是預期行為。
 
 ## Global Constraints
 
@@ -385,7 +387,7 @@ const pageName = '文章分類｜依主題瀏覽 n8n、架站、Flutter 與樹�
 const pageName = '文章分類｜依主題瀏覽 n8n、AI、架站與 Flutter';
 ```
 
-`description` 中的 `n8n 自動化、架站部署、Flutter、開發工具、樹莓派、硬體維護與科技新聞` 換成 `n8n 自動化、AI 實戰、架站與伺服器、Flutter、硬體與嵌入式與效率工具`（替換後全長 135 字元，落在 verify-seo 的 120–160）。
+`description` 中的 `n8n 自動化、架站部署、Flutter、開發工具、樹莓派、硬體維護與科技新聞` 換成 `n8n 自動化、AI 實戰、架站與伺服器、Flutter、硬體與嵌入式、效率工具`（替換後全長 136 字元，落在 verify-seo 的 120–160）。
 
 Step 3: llms.txt Answer Capsule
 
@@ -448,6 +450,8 @@ tools), `cover` is a required `image()`.
 ```
 
 （只改這兩行的 enum 部分，行尾接續的 `Optional: ...` 文字保留原樣。）
+
+同檔 Commands 區的 `npm test           # 283 unit tests covering scripts/lib/ ...`：Task 1 把四個 `mapCategory` 測試換成三個，總數變成 282。先跑 `npm test 2>&1 | grep '^# tests'` 取得實際數字，把 `283` 改成該數字。
 
 Step 6: 驗證
 
@@ -611,7 +615,7 @@ Run:
 V=$(realpath ~/obsidian-vault); grep -rl --include='*.md' '^type: *tutorial' "$V" | grep -v '/\.\|99-Template' | while IFS= read -r f; do grep -m1 '^category:' "$f"; done | sort | uniq -c
 ```
 
-Expected: 只出現 `category: n8n`、`category: AI 實戰`、`category: 架站與伺服器`、`category: 硬體與嵌入式`、`category: 效率工具`，以及沒有 category 的空行或空值（未填分類的既有筆記）。
+Expected: 只出現 `category: n8n`、`category: AI 實戰`、`category: 架站與伺服器`、`category: 硬體與嵌入式`、`category: 效率工具`，以及沒有 category 的空行或空值（未填分類的既有筆記）。`多平台發布策略.md` 是 type: tutorial 的範例檔，會多出一行 `category:                    # n8n / AI 實戰 / ...`，屬正常。
 
 Run: `node scripts/sync-from-vault.mjs 2>&1 | grep -c "category 無對應"`
 Expected: `0`
