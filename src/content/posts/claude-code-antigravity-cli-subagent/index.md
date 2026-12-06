@@ -2,7 +2,7 @@
 title: "把 Antigravity CLI 作為 Claude Code 子代理的設定與六個坑"
 date: 2026-12-03
 description: "Antigravity 條款 12 月 1 日改寫，明確允許從 Claude Code 用 agy -p 叫 Gemini 當子代理。這篇整理新條款允許與禁止的界線、Bash 直接呼叫與包成 Plugin 兩種設定、我在 Hydrogen 與 Neon 之間怎麼挑模型，以及維護 Plugin 踩到的六個坑。"
-category: "tools"
+category: "ai"
 tags: ["claude-code", "Gemini"]
 cover: "./images/cover.webp"
 ---

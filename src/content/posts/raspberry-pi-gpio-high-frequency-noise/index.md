@@ -2,7 +2,7 @@
 title: "樹莓派 GPIO 雜訊筆記系列：硬體篇，用電路解決干擾問題"
 date: 2025-09-22
 description: "記錄樹莓派 GPIO 部署在有高頻電刀等設備的醫療環境時，訊號被 350 kHz 高頻雜訊干擾而在高低電位間抖動誤判的問題。從 GPIO 輸入模式與懸空狀態的原理談起，說明上拉與下拉電阻的作用，並用簡單的 RC 低通濾波器從硬體端擋掉高頻干擾。"
-category: "raspberry-pi"
+category: "hardware"
 tags: ["RaspberryPi", "硬體", "高頻雜訊"]
 cover: "./images/cover.webp"
 draft: false

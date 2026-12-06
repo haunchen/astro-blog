@@ -2,7 +2,7 @@
 title: "台灣還不能用 Meta Muse？叫 Gemini 遠端幫你註冊（附推薦碼）"
 date: 2026-12-01
 description: "Meta Muse 還沒對台灣開放註冊。這篇用 Google AI Pro 的 Gemini 任務模式（Neon）開遠端瀏覽器代為註冊，不用 VPN，實測約 5 分鐘：開網路存取、送信箱、回驗證碼、填生日與確認條款，最後用手機登入兌換推薦碼。"
-category: "tools"
+category: "ai"
 tags: ["Gemini", "AI"]
 cover: "./images/cover.webp"
 ---

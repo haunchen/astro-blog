@@ -12,7 +12,7 @@ changelog:
   - date: 2026-09-18
     note: "補上原生 Windows 支援（v2.1.234 起）與相關差異"
 description: "Claude Code v2.1.224 起支援 cross-session messaging，原生 Windows 則要 v2.1.234。這篇是我用它跑完一次筆記庫重構的實際紀錄，含三個踩到的坑、跨機的限制，以及一個會讓同機訊息偷偷出門、官方沒修的綁定問題。"
-category: "tools"
+category: "ai"
 tags: ["claude-code"]
 cover: "./images/cover.webp"
 ---

@@ -2,7 +2,7 @@
 title: "從 0 到 1 打造 n8n AI 技能包：讓 Claude 掌握 500+ 個自動化節點的開源專案實戰"
 date: 2026-01-21
 description: "記錄 n8n-skills 開源專案的誕生過程：為了解決 Claude 亂掰不存在節點的幻覺問題，自動從 NPM 套件與官方文件收集 500 多個 n8n 節點資訊，產生可直接載入的 Skill Pack，並附上安裝步驟與使用前後的實際對比。"
-category: "tools"
+category: "ai"
 tags: ["n8n", "n8n-skills", "skill"]
 cover: "./images/cover.webp"
 draft: false

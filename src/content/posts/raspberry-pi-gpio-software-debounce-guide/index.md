@@ -2,7 +2,7 @@
 title: "樹莓派 GPIO 雜訊筆記系列：軟體篇，實作 Debounce 演算法消除惱人抖動訊號"
 date: 2025-09-29
 description: "硬體加上低通濾波後，按鈕的機械彈跳仍會讓一次按壓被 GPIO 讀成多次觸發。文章說明彈跳的物理成因與實際訊號波形，並比較簡單延遲法、狀態機計時法與中斷驅動法三種 Debounce 演算法的寫法、適用情境與各自的缺點，協助你依專案需求做選擇。"
-category: "raspberry-pi"
+category: "hardware"
 tags: ["RaspberryPi", "彈跳", "軟體"]
 cover: "./images/cover.webp"
 draft: false

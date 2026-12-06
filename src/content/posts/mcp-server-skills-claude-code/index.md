@@ -6,7 +6,7 @@ changelog:
   - date: 2026-11-30
     note: "補官方的模型、連線與介面條件，MCP skill 不生效的功能與載入批准規則"
 description: "Skills over MCP 讓 MCP server 連使用說明一起發布。這篇用我自己的 Python MCP server 實作一次：SDK 要裝哪個版本、server 端怎麼註冊、Claude Code 在什麼條件下才讀得到，以及 subagent 少一個 Skill 工具就整個拿不到的坑。"
-category: "tools"
+category: "ai"
 tags: ["claude-code", "mcp"]
 cover: "./images/cover.webp"
 ---
