@@ -18,7 +18,14 @@
  */
 
 import { parseLinkHeader } from './lib/link-header.mjs';
-import { EXPECTED_CSP_DIRECTIVES, diffCsp } from './lib/csp.mjs';
+import {
+  EXPECTED_CSP_DIRECTIVES,
+  INLINE_SCRIPT_HASHES,
+  diffCsp,
+  inlineScriptHashes,
+  diffInlineScriptHashes,
+  missingRawTokens,
+} from './lib/csp.mjs';
 import { resolveArticleFromLlmsTxt } from './lib/llms-article.mjs';
 
 const ORIGIN = (process.argv[2] ?? 'https://frankchen.tw').replace(/\/$/, '');
@@ -199,24 +206,32 @@ const CHECKS = [
 /**
  * HTML 的快取驗證器（ETag / Last-Modified）——**已知例外，不計入失敗**。
  *
- * 根因（2026-07-23 逐項量測）：Bot Fight 模式的 JS Detections 會在邊緣把
- * `__CF$cv$params` 那段注入 HTML，回應內容因此與來源不同，Cloudflare 就把
- * Pages 送出的 ETag 丟掉。證據——同一份部署、三種路徑：
- *   frankchen.tw   /about/  31998 B  含 JSD 注入  無 ETag
- *   *.pages.dev    /about/  31079 B  無注入      有 ETag
- *   frankchen.tw   .woff2   （不被改寫）          有 ETag
+ * 正式網域的 HTML 沒有 ETag，同一份部署在 *.pages.dev 有：Cloudflare 在邊緣改寫了
+ * HTML，回應內容與來源不同，就把 Pages 送出的 ETag 丟掉。2026-07-23 量測時的改寫者是
+ * JS Detections；2026-12-06 用 API 關掉它之後 ETag 仍沒有回來，那時與 pages.dev 的
+ * 差異剩兩處邊緣注入：Google 代碼閘道的兩段內聯 script，與 /.webmcp/bridge.js 的
+ * script 標籤。是哪一處造成的沒有拆開驗過。
  *
- * 為什麼接受而不修：要讓 ETag 回來得關掉 Bot Fight 模式（失去全站機器人防護），
- * 或加 Cache Rule 快取 HTML（部署後可能短暫服務舊內容）。換到的效益很小——
- * HTML 已有 max-age=600，10 分鐘內不會重新驗證；真的驗證時 304 相對於
- * brotli 壓縮後的 200 只省約 9.5 KB。crawl budget 也不是 104 頁網站的瓶頸。
+ * 為什麼接受而不修：效益很小——HTML 已有 max-age=600，10 分鐘內不會重新驗證；真的
+ * 驗證時 304 相對於 brotli 壓縮後的 200 只省約 9.5 KB。crawl budget 也不是這個規模
+ * 網站的瓶頸。
  *
- * 保留這項檢查而不刪除：日檢仍會印出目前狀態，狀況若改變（ETag 回來了、或
- * 換了別的原因）看得出來，不會讓後人以為是沒人檢查過的漏網之魚。
+ * 保留這項檢查而不刪除：日檢仍會印出目前狀態，狀況若改變看得出來。
  */
 const VALIDATOR_CHECK = {
   path: '/about/',
   name: 'HTML 有 ETag 或 Last-Modified（可走 304）',
+};
+
+/**
+ * Google 代碼閘道只對瀏覽器的請求注入內聯 script，Node 預設 UA 拿到的 HTML 裡沒有。
+ * 版本號不必跟著更新：Cloudflare 看的是「像不像瀏覽器」，不是版本。
+ */
+const BROWSER_UA =
+  'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36';
+const INLINE_HASH_CHECK = {
+  path: '/',
+  name: '內聯 script 與 CSP 放行的 hash 一致',
 };
 
 /**
@@ -551,6 +566,42 @@ for (const check of checks) {
 }
 
 {
+  // 不走 head()：要用瀏覽器 UA 取 HTML 本文，head() 的快取是給標頭檢查共用的。
+  let problems;
+  try {
+    const res = await fetch(ORIGIN + INLINE_HASH_CHECK.path, {
+      redirect: 'follow',
+      headers: { 'user-agent': BROWSER_UA, accept: 'text/html' },
+    });
+    if (!res.ok) {
+      problems = [`請求回應 ${res.status}`];
+    } else {
+      const html = await res.text();
+      const csp = res.headers.get('content-security-policy') ?? '';
+      problems = [
+        ...diffInlineScriptHashes(INLINE_SCRIPT_HASHES, inlineScriptHashes(html)),
+        ...missingRawTokens(csp, INLINE_SCRIPT_HASHES).map(
+          (t) => `回應標頭的 CSP 沒有逐字含 ${t}（hash 大小寫敏感）`,
+        ),
+      ];
+    }
+  } catch (err) {
+    problems = [`請求失敗：${err.message}`];
+  }
+  if (problems.length) {
+    failed++;
+    console.log(`[FAIL] ${INLINE_HASH_CHECK.name}`);
+    for (const p of problems) console.log(`       ${INLINE_HASH_CHECK.path} → ${p}`);
+    console.log(
+      '       hash 對不上時：確認新內容仍是 Google 代碼閘道注入的，再把新 hash 同步到 ' +
+        'public/_headers 與 scripts/lib/csp.mjs 的 INLINE_SCRIPT_HASHES。',
+    );
+  } else {
+    console.log(`[PASS] ${INLINE_HASH_CHECK.name}`);
+  }
+}
+
+{
   const { headers, error } = await head(VALIDATOR_CHECK.path);
   // 抓不到回應是真的失敗，不適用下面那個「已知例外」——那項豁免只針對
   // 「請求成功但沒有 ETag／Last-Modified」這個特定狀況。
@@ -565,7 +616,7 @@ for (const check of checks) {
     console.log(`[已知例外] ${VALIDATOR_CHECK.name}`);
     console.log(
       `           ${VALIDATOR_CHECK.path} → 兩者皆無（cf-cache-status: ${headers.get('cf-cache-status') ?? '?'}）。` +
-        'Bot Fight 模式的 JS Detections 改寫 HTML 導致 ETag 被丟棄，已評估接受。',
+        'Cloudflare 邊緣改寫 HTML 導致 ETag 被丟棄（見 VALIDATOR_CHECK 上方註解），已評估接受。',
     );
   }
 }

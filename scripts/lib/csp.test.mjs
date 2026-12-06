@@ -1,7 +1,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { EXPECTED_CSP_DIRECTIVES, parseCsp, diffCsp, readEnforcedCsp } from './csp.mjs';
+import {
+  EXPECTED_CSP_DIRECTIVES,
+  INLINE_SCRIPT_HASHES,
+  parseCsp,
+  diffCsp,
+  readEnforcedCsp,
+  inlineScriptHashes,
+  diffInlineScriptHashes,
+  missingRawTokens,
+} from './csp.mjs';
 
 test('parseCsp：來源轉小寫、重複指令只取第一個並記下', () => {
   const { directives, duplicated } = parseCsp("script-src 'SELF' https://a.example; script-src https://b.example");
@@ -42,4 +51,45 @@ test('public/_headers 的 enforcing CSP 與 EXPECTED_CSP_DIRECTIVES 一致', () 
   const actual = readEnforcedCsp(headers);
   assert.ok(actual, 'public/_headers 找不到 Content-Security-Policy');
   assert.deepEqual(diffCsp(EXPECTED_CSP_DIRECTIVES.join('; '), actual), []);
+});
+
+test('inlineScriptHashes：只算可執行的內聯 script，略過有 src 與 JSON-LD 的', () => {
+  const html = [
+    '<script>alert(1)</script>',
+    '<script src="/a.js"></script>',
+    '<script type="application/ld+json">{"a":1}</script>',
+    '<SCRIPT type="module">alert(1)</SCRIPT>',
+    '<script data-src="x">alert(1)</script>',
+  ].join('');
+  const h = "'sha256-bhHHL3z2vDgxUt0W3dWQOrprscmda2Y5pLsLg4GF+pI='";
+  assert.deepEqual(inlineScriptHashes(html), [h, h, h]);
+});
+
+test('diffInlineScriptHashes：一致時沒有問題', () => {
+  assert.deepEqual(diffInlineScriptHashes(["'sha256-a'", "'sha256-b'"], ["'sha256-b'", "'sha256-a'"]), []);
+});
+
+test('diffInlineScriptHashes：頁面多出、清單多出都會報', () => {
+  assert.deepEqual(diffInlineScriptHashes(["'sha256-a'"], ["'sha256-x'"]), [
+    "有內聯 script 不在 CSP 放行清單（瀏覽器會擋下）：'sha256-x'",
+    "CSP 放行的 hash 在頁面上找不到：'sha256-a'",
+  ]);
+});
+
+test('diffInlineScriptHashes：一段都沒抓到不能算通過', () => {
+  const problems = diffInlineScriptHashes([], []);
+  assert.equal(problems.length, 1);
+  assert.match(problems[0], /一段內聯 script 都沒有/);
+});
+
+test('missingRawTokens：大小寫不同視為缺少', () => {
+  assert.deepEqual(
+    missingRawTokens("script-src 'self' 'sha256-abc='; img-src 'self'", ["'sha256-abc='", "'sha256-ABC='"]),
+    ["'sha256-ABC='"],
+  );
+});
+
+test('public/_headers 的 enforcing CSP 逐字含 INLINE_SCRIPT_HASHES', () => {
+  const headers = readFileSync(new URL('../../public/_headers', import.meta.url), 'utf8');
+  assert.deepEqual(missingRawTokens(readEnforcedCsp(headers), INLINE_SCRIPT_HASHES), []);
 });
