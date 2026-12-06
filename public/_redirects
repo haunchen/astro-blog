@@ -112,3 +112,8 @@
 /category/tech-news        /category/ai/          301
 /category/tech-news/       /category/ai/          301
 /category/tech-news.md     /category/ai.md        301
+
+# WP 時期的 slug 改名：舊網址 n8n-integrations-credentials-guide 的內容在新站是
+# n8n-credentials-setup-complete-guide。帶與不帶結尾斜線各一條，比照上面分類那段。
+/n8n-integrations-credentials-guide   /n8n-credentials-setup-complete-guide/  301
+/n8n-integrations-credentials-guide/  /n8n-credentials-setup-complete-guide/  301
