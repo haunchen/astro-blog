@@ -233,7 +233,9 @@ git add "$f" && bash .githooks/pre-commit; echo "exit=$?"
 cp /tmp/pc-backup.md "$f" && git add "$f" && bash .githooks/pre-commit; echo "exit=$?"
 git restore --staged "$f"
 ```
-Expected: 第一次輸出含 `category「foo」不在允許清單` 與 `exit=1`；第二次 `exit=0`；最後 `git status` 沒有那篇文章的變更。
+Expected: 第一次輸出含 `category「foo」不在允許清單` 與 `exit=1`；最後 `git status` 沒有那篇文章的變更。（第二次 hook 呼叫時索引已與 HEAD 相同、沒有 staged 文章，hook 直接 exit 0，只用來確認還原乾淨，不算正向驗證；正向情境由 Step 4 的單元測試涵蓋。）
+
+註：`src/content/posts/test-markdown-rendering/index.md` 的 description 只有 46 字，現行 hook 就會擋它，這是既有狀態，本 task 不處理。
 
 Step 7: Commit
 
@@ -570,6 +572,8 @@ Step 5: verify-headers 改用 lib
    - `markdownPath.path` → `article.mdPath`
    - `markdownPath.error` → `article.error`
 6. `resolveOgImagePath` 文件註解裡的「（理由同 resolveMarkdownPath）」改成「（理由同 lib/llms-article.mjs）」。
+7. `verifyLinks()` 文件註解裡的「（見 parseCsp 的同一段理由）」改成「（見 lib/csp.mjs 的 parseCsp）」。
+8. 確認本檔已無 `parseCsp(` 的呼叫：`grep -n "parseCsp(\|resolveMarkdownPath" scripts/verify-headers.mjs` 應無輸出。
 
 Step 6: 確認比對測試真的會擋
 
@@ -712,7 +716,7 @@ Step 5: verify-robots 接上分類
     * 任一項 FAIL 即 exit 1；WARN 不影響退出碼。
    ```
 2. 在 `import { fileURLToPath } from 'node:url';` 下方加 `import { classifyRobotsMismatch, parseMaxAge } from './lib/robots-cache.mjs';`
-3. 把「檢查 2」裡從 `if (normalize(served) === normalize(source)) {` 開始、到對應的結尾 `}`（也就是 `console.log('       處理方式：Cloudflare Dashboard → ...');` 那段 `if (age > 0) { ... }` 再往下兩個 `}` 為止，不含外層 `} else` 的 `existsSync` 分支結尾）整段換成：
+3. 「檢查 2」的結構是 `if (!existsSync(SOURCE_FILE)) { ... } else { ...; if (normalize(served) === normalize(source)) { PASS } else { FAIL 輸出 ...; if (age > 0) { ... } } }`。替換範圍是內層的 `if (normalize(served) === normalize(source)) {` 開始，到它的 `else` 區塊結尾的 `  }`（兩格縮排，緊接在 `if (age > 0) { ... }` 的 `    }` 之後）為止，含這一行；其後那一行頂格的 `}`（外層 existsSync 的 else 結尾）保留不動。換成：
    ```js
      if (normalize(served) === normalize(source)) {
        console.log('[PASS] 線上內容與 repo 的 public/robots.txt 一致');
@@ -733,7 +737,8 @@ Step 5: verify-robots 接上分類
        }
        const maxAge = parseMaxAge(res.headers.get('cache-control'));
        const verdict = classifyRobotsMismatch({ originMatches, age, maxAge });
-       if (verdict !== 'edge-stale') failures.push(`content-${verdict}`);
+       if (verdict === 'edge-stale') warnings.push('content-edge-stale');
+       else failures.push(`content-${verdict}`);
 
        const servedLines = normalize(served).split('\n');
        const sourceLines = normalize(source).split('\n');
@@ -776,6 +781,13 @@ Step 5: verify-robots 接上分類
        }
      }
    ```
+4. `const notes = [];` 下方加 `const warnings = [];`。
+5. 檔尾的 `console.log('全部符合預期。');` 換成：
+   ```js
+   console.log(warnings.length ? `全部符合預期（含 ${warnings.length} 項 WARN，見上方）。` : '全部符合預期。');
+   ```
+
+驗收時要知道的行為：舊副本若帶的是舊的長 TTL（例如 `max-age=86400`、`Age: 37386`），會判 WARN 而非 FAIL，因為它確實會在自己的 TTL 到期時自癒；`_headers` 現在的 TTL 是 3600，新進快取的副本最多一小時。
 
 Step 6: 正式站與反向驗證
 
@@ -924,9 +936,11 @@ Step 3: 改寫 CSP 註解中已不成立的段落
   #     這是本站程式碼本身需要 unsafe-inline 的唯一原因。
 ```
 
-(c) AdSense 例外那則：從 `  #     讓步，要知道換到了什麼、付出了什麼。` 的下一行 `  #     付出的是 script-src 的 'unsafe-inline'——` 開始，到 `  #     這段就跳過不試。` 為止，換成：
+(c) AdSense 例外那則：從標題行 `  #   - AdSense 例外（docs/specs/monetization.md R10、D5）：這是本檔目前最大的一處` 開始（含它的下一行 `  #     讓步，要知道換到了什麼、付出了什麼。`），經過 `  #     付出的是 script-src 的 'unsafe-inline'——` 那段，到 `  #     這段就跳過不試。` 為止，換成下面這段（自帶標題行；其後從 `  #     下面這組來源最初是照文件寫的起始集合` 開始的段落保留不動）：
 
 ```
+  #   - AdSense 例外（docs/specs/monetization.md R10、D5）：放寬的是下面這組具名來源，
+  #     script-src 不帶 'unsafe-inline'。
   #     AdSense 不需要 script-src 的 'unsafe-inline'：Report-Only 實測時唯一的內聯違規
   #     來源是 Cloudflare JS Detections，不是 AdSense，JS Detections 關閉後就收回了。
   #     日後若某種廣告素材被擋（console 出現 script-src 的 inline 違規，且來源是
@@ -948,7 +962,17 @@ Step 4: 期望值同步
 
 `scripts/lib/csp.mjs` 的 `EXPECTED_CSP_DIRECTIVES`：
 - `"script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com ...` 把 `'unsafe-inline' ` 拿掉，其餘來源不動。
-- 上方註解「AdSense 那一長串來源與 script-src 的 'unsafe-inline'：為什麼要讓步、付出了什麼、未來怎麼收回，全寫在 public/_headers 的 CSP 註解區（docs/specs/monetization.md D5），這裡不重述。」改成「AdSense 那一長串來源的理由寫在 public/_headers 的 CSP 註解區（docs/specs/monetization.md R10），這裡不重述。」該段其餘句子不動。
+- 上方註解的這兩行：
+  ```js
+    // AdSense 那一長串來源與 script-src 的 'unsafe-inline'：為什麼要讓步、付出了什麼、
+    // 未來怎麼收回，全寫在 public/_headers 的 CSP 註解區（docs/specs/monetization.md D5），
+  ```
+  換成：
+  ```js
+    // AdSense 那一長串來源的理由寫在 public/_headers 的 CSP 註解區
+    // （docs/specs/monetization.md R10），
+  ```
+  下一行起（`// 這裡不重述。但這支腳本的職責要分清楚：…`）不動。
 
 Step 5: 跑測試
 
@@ -1008,6 +1032,7 @@ Files:
 - Modify: `docs/specs/seo-perfection.md`（R8、已知未解表格、Cloudflare 機器人設定第 2 點）
 - Modify: `CLAUDE.md`（Build constraints 第一條、`npm test` 說明）
 - Modify: `AGENTS.md`（`assetsInlineLimit` 那條）
+- Modify: `docs/SEO_TODO.md`（C 區 ETag 條目）
 
 Done when: `grep -n "unsafe-inline" CLAUDE.md AGENTS.md docs/specs/seo-perfection.md docs/specs/monetization.md` 的每一處都描述「script-src 已不帶」或屬 style-src；`grep -n "決定不處理" docs/specs/seo-perfection.md` 無 JS Detections 那一列。
 
@@ -1025,6 +1050,14 @@ R10 的「首輪實測」清單最後兩條：
 ```markdown
   - 卡點不是 AdSense 而是 JSD。2026-12-06 以 API（`PATCH /zones/<id>/bot_management` 帶 `{"enable_js": false}`）關閉 JS Detections，正式站以 Report-Only 再抽查一次零 `script-src` 違規後，enforcing CSP 收回 `'unsafe-inline'`、Report-Only 移除
   - 原訂的三次、間隔一週抽查（`docs/plans/2026-08-04-adsense-placement.md` 檔尾）沒有跑完就收回。風險：沒抽到的廣告素材若用內聯腳本，會被 CSP 擋下、版位空白，不會報錯。看到某版位長期空白、console 有來源為 AdSense 的 `script-src` inline 違規時，revert 收回的那個 commit 即可
+```
+
+同一節的 `- **Description**:` 那行，把「以 `Content-Security-Policy-Report-Only` 在正式站收集到的真實違規為準」改成「以正式站實際收集到的 CSP 違規為準」，該行其餘不動。
+
+同檔「## 待正式站驗證的項目」清單第 1 條（開頭 `1. CSP 最小放行集（R10）：**第一次抽查已完成**`）整條換成：
+
+```markdown
+1. CSP 最小放行集（R10）：2026-12-06 關閉 JS Detections 後收回 `'unsafe-inline'`，原訂三次抽查未跑完，風險與回退方式見 R10
 ```
 
 Step 2: monetization.md D5
@@ -1065,6 +1098,36 @@ Step 5: seo-perfection.md 機器人設定第 2 點
 它在邊緣改寫 HTML body，**HTML 沒有 ETag**（與 `astro-blog-6fk.pages.dev` 對照確認）。
 關閉後 `verify-headers` 的 ETag 檢查是一般檢查，ETag 消失會 FAIL，那時先查它是否又被開啟。
 ```
+
+同檔「## 非目標」裡的這三行：
+
+```markdown
+- 不主動引入第三方 JS（自建分析、RUM、字型 CDN 一律不做）。唯一的例外不是我們
+  加的：Cloudflare 在邊緣注入 Web Analytics 的 beacon 與 Bot Fight 模式的 JS
+  Detections，前者已在 CSP 列為具名來源（見 R8）
+```
+
+換成：
+
+```markdown
+- 不主動引入第三方 JS（自建分析、RUM、字型 CDN 一律不做）。唯一的例外不是我們
+  加的：Cloudflare 在邊緣注入的 Web Analytics beacon，已在 CSP 列為具名來源（見 R8）。
+  JS Detections 也曾由邊緣注入，已關閉（見「Cloudflare 機器人設定」第 2 點）
+```
+
+Step 5b: SEO_TODO.md 的 ETag 條目
+
+`docs/SEO_TODO.md`「## C. 已評估後決定不做／接受現況」裡 `- [x] **HTML 沒有 ETag / Last-Modified**（正式站，2026-07-23）。已評估，接受現況。` 這一整條（到「不計入失敗，狀況若改變仍看得出來。」為止，含中間的量測表格）換成：
+
+```markdown
+- [x] **HTML 沒有 ETag / Last-Modified**（正式站）：已解。根因是 Cloudflare JS Detections
+      在邊緣改寫 HTML（注入 `__CF$cv$params`），Cloudflare 因此丟棄 Pages 送出的 ETag；
+      與 `*.pages.dev` 對照可確診（同一份部署，正式網域無 ETag、pages.dev 有）。
+      2026-12-06 以 API 關閉 JS Detections 後 ETag 回來，`verify-headers.mjs` 的這項
+      檢查改為一般檢查。
+```
+
+這一步讓 Task 8 動到第 5 個檔案，Files 清單已列入。
 
 Step 6: CLAUDE.md Build constraints
 
@@ -1109,7 +1172,7 @@ Expected: 每一處都是「已收回／不帶」的敘述、style-src 的說明
 Step 10: Commit
 
 ```bash
-git add docs/specs/monetization.md docs/specs/seo-perfection.md CLAUDE.md AGENTS.md
+git add docs/specs/monetization.md docs/specs/seo-perfection.md CLAUDE.md AGENTS.md docs/SEO_TODO.md
 git commit -m "docs: CSP 與 JS Detections 現況同步到 spec 與 agent 指南（#70）"
 ```
 
