@@ -104,3 +104,9 @@
 # WP 的英文標籤 template 當年被中文「模板」佔走 slug 而變成 template-2，repo 沒有
 # 對應標籤故無法自然復活。導到語意相同的「模板」頁（其 slug 即 template）。
 /tag/template-2/  /tag/template/  301
+
+# 分類合併：raspberry-pi 併入 hardware、tech-news 併入 ai。分類頁的 .md 變體一起轉。
+/category/raspberry-pi/    /category/hardware/    301
+/category/raspberry-pi.md  /category/hardware.md  301
+/category/tech-news/       /category/ai/          301
+/category/tech-news.md     /category/ai.md        301

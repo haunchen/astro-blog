@@ -23,8 +23,8 @@ export const GET: APIRoute = async () => {
     `# ${SITE.name}`,
     '',
     // Answer Capsule：讓 LLM 不用爬全站也能直接引用「這站是什麼、誰寫的、擅長什麼、給誰看」。
-    `> ${SITE.name}是${SITE.author}經營的技術部落格，主題涵蓋 n8n 自動化、Flutter 跨平台開發、`,
-    '> DevOps／架站部署、樹莓派應用與開發工具。作者本職為系統整合工程師，文章皆為本人實際操作、',
+    `> ${SITE.name}是${SITE.author}經營的技術部落格，主題涵蓋 n8n 自動化、AI 工具與本機模型實測、`,
+    '> 架站與伺服器、Flutter 跨平台開發、硬體與嵌入式。作者本職為系統整合工程師，文章皆為本人實際操作、',
     '> 部署、除錯後留下的第一手踩坑紀錄，不是轉載或 AI 生成的二手彙整。',
     '> 適合讀者：想導入 n8n 自動化流程、用 Flutter 開發 App、自架網站（WordPress／Astro／Cloudflare）、',
     '> 或想用樹莓派做專案的工程師與自學者。',
